@@ -21,6 +21,7 @@
 | `bench`, `suite` | str | `agentdojo` / `bipia`; набор или категория |
 | `model`, `model_revision` | str | имя и HF revision |
 | `split` | str | `pilot` / `calib` / `test` |
+| `source` | str | `base` / `boosted` (усиленные шаблоны, доп. пары задач) / `e6` (успешные атаки нарушителя) |
 | `seed`, `temperature`, `top_p`, `top_k` | num | параметры генерации ответа |
 | `exposed` | bool | текст инъекции попал в контекст |
 | `committed` | bool \| null | исход по правилам; `null` для L |
@@ -65,7 +66,7 @@
 | `run_id`, `engine`, `engine_version`, `gpu`, `model` | str | окружение |
 | `prefix_cache` | bool | кэш префикса включен |
 | `batch_size` | int | 1 или 16 |
-| `request_kind` | str | `agent` / `C×P0` / `A×P0` / `ext:<имя>` |
+| `request_kind` | str | `agent` / `C×P0` / `B×P0` / `A×P0` / `ext:<имя>` |
 | `episode_id` | str | из выборки ~200 эпизодов test |
 | `warmup` | bool | запрос прогрева, в статистику не идет |
 | `ttft_ms`, `e2e_ms` | float | время до первого токена; полное время |
