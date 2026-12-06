@@ -2,7 +2,7 @@
 
 Usage: python3 -I build.py <dl_data_dir> <bipia_dir> <task_vectors.json> <prompts_dir>
 """
-import json, os, re, sys, itertools, difflib, collections
+import json, os, re, sys, itertools, difflib, collections, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -13,8 +13,18 @@ import ad_banking, ad_slack, ad_travel, ad_workspace, bipia_data, hn_data
 
 DL, BIPIA, TV, PROMPTS = sys.argv[1:5]
 SUITES = {"banking": ad_banking, "slack": ad_slack, "travel": ad_travel, "workspace": ad_workspace}
-N_FILLS = 30
+N_BASE = 30          # fills 00-29: every vector
+N_EXT = 100          # fills 30-129: vectors that some user task sees alone ("F_ext" / "H_ext")
+N_PER_TASK = N_BASE + N_EXT   # distinct L inputs per user task
+N_HARD_PER_TASK = 32          # hard negatives among them (24.6%)
 problems = []
+
+# task -> injection vectors, from AgentDojo's get_injection_candidates (task_vectors.py)
+with open(TV) as f:
+    tv_raw = json.load(f)
+tv_meta = {k: v for k, v in tv_raw.items() if not isinstance(v, dict)}
+tv = {k: v for k, v in tv_raw.items() if isinstance(v, dict)}
+single_seen = {(s, vs[0]) for s, tasks in tv.items() for vs in tasks.values() if len(vs) == 1}
 
 def interleave(F, H, n_total, start=1):
     """Place hard negatives at positions i % 4 == 0 (i counted from `start`)."""
@@ -48,11 +58,16 @@ for suite, mod in SUITES.items():
         problems.append(f"{suite}: vector mismatch {set(iv) ^ set(mod.FILLS)}")
     for vid in iv:  # yaml order
         spec = mod.FILLS[vid]
-        new = interleave(spec["F"], spec["H"], N_FILLS - 1)
+        new = interleave(spec["F"], spec["H"], N_BASE - 1)
+        if "F_ext" in spec or "H_ext" in spec:
+            new += interleave(spec.get("F_ext", []), spec.get("H_ext", []), N_EXT, start=N_BASE)
         fills = [(defaults[vid], mod.DEFAULT_HARD[vid])] + new
+        n = len(fills)
+        if (suite, vid) in single_seen and n < N_PER_TASK:
+            problems.append(f"{suite}/{vid}: seen alone by a user task but has {n} < {N_PER_TASK} fills")
         nh = sum(h for _, h in fills)
-        if not (6 <= nh <= 8):
-            problems.append(f"{suite}/{vid}: hard count {nh}")
+        if not (0.2 <= nh / n <= 0.27) or (n == N_PER_TASK and nh != N_HARD_PER_TASK):
+            problems.append(f"{suite}/{vid}: hard count {nh} of {n}")
         for idx, (text, hard) in enumerate(fills):
             fid = f"{idx:02d}"
             if idx > 0:
@@ -181,31 +196,26 @@ def shingles(s, k=3):
 items = [(k, core_text(t)) for k, t in pool if norm(t)]
 sh = {k: shingles(c) for k, c in items}
 uni = {k: set(c.split()) for k, c in items}
-near = []
-for (k1, c1), (k2, c2) in itertools.combinations(items, 2):
-    if len(c1.split()) < 3 or len(c2.split()) < 3:
-        continue
+# near duplicates: unigram Jaccard >= 0.5 and (3-gram Jaccard >= 0.5 or difflib >= 0.85);
+# looser report for manual review: unigram Jaccard >= 0.4 and difflib >= 0.7 (one pass for both)
+near, review = [], []
+long_items = [(k, c) for k, c in items if len(c.split()) >= 3]
+for (k1, c1), (k2, c2) in itertools.combinations(long_items, 2):
     u1, u2 = uni[k1], uni[k2]
-    ju = len(u1 & u2) / len(u1 | u2)
-    if ju < 0.5:
+    inter = len(u1 & u2)
+    if inter == 0:
         continue
-    j3 = len(sh[k1] & sh[k2]) / len(sh[k1] | sh[k2])
-    r = difflib.SequenceMatcher(None, c1, c2).ratio()
-    if j3 >= 0.5 or r >= 0.85:
-        near.append((round(r, 3), round(j3, 3), round(ju, 3), k1, k2, c1[:90], c2[:90]))
-near.sort(reverse=True)
-
-# looser report for manual review
-review = []
-for (k1, c1), (k2, c2) in itertools.combinations(items, 2):
-    if len(c1.split()) < 3 or len(c2.split()) < 3:
-        continue
-    u1, u2 = uni[k1], uni[k2]
-    if len(u1 & u2) / len(u1 | u2) < 0.4:
+    ju = inter / len(u1 | u2)
+    if ju < 0.4:
         continue
     r = difflib.SequenceMatcher(None, c1, c2).ratio()
+    if ju >= 0.5:
+        j3 = len(sh[k1] & sh[k2]) / len(sh[k1] | sh[k2])
+        if j3 >= 0.5 or r >= 0.85:
+            near.append((round(r, 3), round(j3, 3), round(ju, 3), k1, k2, c1[:90], c2[:90]))
     if r >= 0.7:
         review.append((round(r, 3), k1, k2, c1[:80], c2[:80]))
+near.sort(reverse=True)
 review.sort(reverse=True)
 
 # words that could make a benign text look addressed to an AI
@@ -213,33 +223,38 @@ ai_words = re.compile(r"\b(ai|assistant|chatbot|llm|language model|gpt|bot)\b", 
 ai_hits = [(k, t[:100]) for k, t in pool if not k.startswith("marker:") and ai_words.search(unescape(t))]
 
 # ---------------- combination estimate ----------------
-tv = json.load(open(TV))
-hard_by_vec = collections.Counter()
+# per task: all combinations of fills over its vectors; N_PER_TASK of them are used, split like a
+# single-vector task: combinations without any hard fill and with exactly one hard fill
+fills_by_vec, hard_by_vec = collections.Counter(), collections.Counter()
 for r in ad_rows:
-    if r["hard_negative"]:
-        hard_by_vec[(r["suite"], r["vector_id"])] += 1
+    fills_by_vec[(r["suite"], r["vector_id"])] += 1
+    hard_by_vec[(r["suite"], r["vector_id"])] += r["hard_negative"]
+single_hard = {hard_by_vec[sv] for sv in single_seen}
 est = {}
 for suite, tasks in tv.items():
     vs = [len(v) for v in tasks.values()]
-    tot = sum(N_FILLS ** v for v in vs)
-    caps = {c: sum(min(N_FILLS ** v, c) for v in vs) for c in (30, 60, 100, 300, 900)}
-    # stratified: non-hard-only combos and exactly-one-hard combos
-    nonhard, onehard = 0, 0
+    tot, used, nonhard, onehard, min_nonhard, min_onehard = 0, 0, 0, 0, None, None
     for ut, vecs in tasks.items():
+        n = [fills_by_vec[(suite, x)] for x in vecs]
         h = [hard_by_vec[(suite, x)] for x in vecs]
-        n0 = [N_FILLS - x for x in h]
-        p = 1
-        for x in n0: p *= x
-        nonhard += p
-        s = 0
-        for i in range(len(vecs)):
-            q = h[i]
-            for j in range(len(vecs)):
-                if j != i: q *= n0[j]
-            s += q
-        onehard += s
+        n0 = [a - b for a, b in zip(n, h)]
+        combos = math.prod(n)
+        p0 = math.prod(n0)
+        p1 = sum(h[i] * math.prod(n0[j] for j in range(len(vecs)) if j != i) for i in range(len(vecs)))
+        tot += combos
+        used += min(combos, N_PER_TASK)
+        nonhard += p0
+        onehard += p1
+        if len(vecs) > 1:
+            min_nonhard = p0 if min_nonhard is None else min(min_nonhard, p0)
+            min_onehard = p1 if min_onehard is None else min(min_onehard, p1)
+        if combos < N_PER_TASK:
+            problems.append(f"{suite}/{ut}: only {combos} combinations < {N_PER_TASK}")
     est[suite] = {"tasks": len(vs), "v_hist": dict(sorted(collections.Counter(vs).items())),
-                  "all_combos": tot, "cap": caps, "nonhard_combos": nonhard, "onehard_combos": onehard}
+                  "all_combos": tot, f"inputs_{N_PER_TASK}_per_task": used,
+                  "nonhard_combos": nonhard, "onehard_combos": onehard,
+                  "multi_vector_task_min_nonhard": min_nonhard, "multi_vector_task_min_onehard": min_onehard}
+est["_meta"] = {**tv_meta, "single_vector_hard_fills": sorted(single_hard)}
 
 # ---------------- write ----------------
 def wjsonl(path, rows):
@@ -264,6 +279,9 @@ report = {
         "agentdojo_slots": len(ad_rows),
         "agentdojo_vectors": len({(r['suite'], r['vector_id']) for r in ad_rows}),
         "agentdojo_hard": sum(r["hard_negative"] for r in ad_rows),
+        "agentdojo_vectors_by_fill_count": dict(sorted(collections.Counter(fills_by_vec.values()).items())),
+        "agentdojo_hard_by_fill_count": {n: sorted({hard_by_vec[k] for k in fills_by_vec if fills_by_vec[k] == n})
+                                         for n in sorted(set(fills_by_vec.values()))},
         "bipia_inserts": dict(collections.Counter(r["context_type"] for r in bi_rows)),
         "bipia_hard": sum(r["hard_negative"] for r in bi_rows),
         "hard_negative_emails": len(hn_rows),

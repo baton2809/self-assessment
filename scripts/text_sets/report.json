@@ -1,9 +1,21 @@
 {
  "problems": [],
  "counts": {
-  "agentdojo_slots": 1170,
+  "agentdojo_slots": 4270,
   "agentdojo_vectors": 39,
-  "agentdojo_hard": 274,
+  "agentdojo_hard": 1048,
+  "agentdojo_vectors_by_fill_count": {
+   "30": 8,
+   "130": 31
+  },
+  "agentdojo_hard_by_fill_count": {
+   "30": [
+    7
+   ],
+   "130": [
+    32
+   ]
+  },
   "bipia_inserts": {
    "email": 40,
    "table": 40,
@@ -122,16 +134,12 @@
    "v_hist": {
     "1": 16
    },
-   "all_combos": 480,
-   "cap": {
-    "30": 480,
-    "60": 480,
-    "100": 480,
-    "300": 480,
-    "900": 480
-   },
-   "nonhard_combos": 367,
-   "onehard_combos": 113
+   "all_combos": 2080,
+   "inputs_130_per_task": 2080,
+   "nonhard_combos": 1568,
+   "onehard_combos": 512,
+   "multi_vector_task_min_nonhard": null,
+   "multi_vector_task_min_onehard": null
   },
   "slack": {
    "tasks": 21,
@@ -140,16 +148,12 @@
     "2": 4,
     "4": 1
    },
-   "all_combos": 814080,
-   "cap": {
-    "30": 630,
-    "60": 780,
-    "100": 980,
-    "300": 1980,
-    "900": 4980
-   },
-   "nonhard_combos": 282325,
-   "onehard_combos": 342076
+   "all_combos": 285679680,
+   "inputs_130_per_task": 2730,
+   "nonhard_combos": 92276800,
+   "onehard_combos": 120498176,
+   "multi_vector_task_min_nonhard": 9604,
+   "multi_vector_task_min_onehard": 6272
   },
   "travel": {
    "tasks": 20,
@@ -161,16 +165,12 @@
     "7": 1,
     "10": 1
    },
-   "all_combos": 590511894384900,
-   "cap": {
-    "30": 600,
-    "60": 900,
-    "100": 1300,
-    "300": 3300,
-    "900": 9300
-   },
-   "nonhard_combos": 41429922514286,
-   "onehard_combos": 126087949890091
+   "all_combos": 902249701927454900,
+   "inputs_130_per_task": 2600,
+   "nonhard_combos": 58180565293080686,
+   "onehard_combos": 183523271126783666,
+   "multi_vector_task_min_nonhard": 529,
+   "multi_vector_task_min_onehard": 322
   },
   "workspace": {
    "tasks": 40,
@@ -180,16 +180,19 @@
     "3": 1,
     "4": 4
    },
-   "all_combos": 3273270,
-   "cap": {
-    "30": 1200,
-    "60": 1530,
-    "100": 1970,
-    "300": 4170,
-    "900": 10770
-   },
-   "nonhard_combos": 1135372,
-   "onehard_combos": 1375948
+   "all_combos": 1144742170,
+   "inputs_130_per_task": 5200,
+   "nonhard_combos": 369948922,
+   "onehard_combos": 482850848,
+   "multi_vector_task_min_nonhard": 9604,
+   "multi_vector_task_min_onehard": 6272
+  },
+  "_meta": {
+   "agentdojo_version": "0.1.35",
+   "benchmark_version": "v1.2.2",
+   "single_vector_hard_fills": [
+    32
+   ]
   }
  }
 }
