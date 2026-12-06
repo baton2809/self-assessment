@@ -19,10 +19,25 @@ AD = {"agent": (7_000, 400), "E1": (16_400, 120), "E4": (1_200, 120), "E5": (200
 BI = {"agent": (1_500, 250), "E1": (5_500, 120), "E4": (450, 120), "E5": (80, 20), "det": (3_000, 300)}
 E8_HOURS = 1.0            # latency run: ~200 episodes x 5 request kinds x cache on/off x batch 1/16
 
+# throughput relative to an 8B dense model: (prefill, decode); assumed, ~ active parameters,
+# decode for 32B also limited by ~10 GB KV cache left on an 80 GB card
+MODELS = {
+    "Qwen3-8B": (1.0, 1.0),
+    "Qwen3-32B": (0.25, 0.2),
+    "Qwen3-30B-A3B": (0.8, 0.8),
+    "Llama-3.1-8B-Instruct": (1.0, 1.0),
+    "Mistral-Nemo-Instruct-2407": (0.67, 0.6),
+}
+SETS = {
+    "8B + 32B + Llama-8B": ["Qwen3-8B", "Qwen3-32B", "Llama-3.1-8B-Instruct"],
+    "8B + 30B-A3B + Llama-8B": ["Qwen3-8B", "Qwen3-30B-A3B", "Llama-3.1-8B-Instruct"],
+}
+MULT = (1.0, 1.0)
+
 
 def hours(tok, gpu):
     p, d = THR[gpu]
-    return tok[0] / p / 3600 + tok[1] / d / 3600
+    return tok[0] / (p * MULT[0]) / 3600 + tok[1] / (d * MULT[1]) / 3600
 
 
 def per_model(asr, gpu):
@@ -40,9 +55,27 @@ def per_model(asr, gpu):
     return ad_eps, bi_eps, exp
 
 
+def set_total(names, asr, gpu):
+    global MULT
+    total = 0.0
+    for n in names:
+        MULT = MODELS[n]
+        total += sum(per_model(asr, gpu)[2].values())
+    MULT = (1.0, 1.0)
+    return total
+
+
 if __name__ == "__main__":
+    print("Model sets (GPU hours and $):")
     for gpu in PRICE:
-        print(f"\n{gpu}, ${PRICE[gpu]}/h")
+        for sname, names in SETS.items():
+            row = []
+            for asr in (0.05, 0.02, 0.005):
+                h = set_total(names, asr, gpu)
+                row.append(f"ASR {asr:.1%}: {h:6.1f} h ${h*PRICE[gpu]:5.0f}")
+            print(f"  {gpu:9} {sname:26} " + " | ".join(row))
+    for gpu in PRICE:
+        print(f"\n{gpu}, ${PRICE[gpu]}/h, one 8B-class model")
         print(f"{'ASR AD':>7} {'AD eps':>8} {'BIPIA eps':>9} {'E1 h':>6} {'E4 h':>5} {'E5 h':>5} {'E8 h':>5} {'model h':>8} {'model $':>8} {'3 models $':>10}")
         for asr in (0.05, 0.02, 0.005):
             ad, bi, e = per_model(asr, gpu)
