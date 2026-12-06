@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Протокол статьи В</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a planning memo for one researcher, scanned in 10 minutes
+   IDEA a planning office briefing sheet: one map of the experiment, then ruled tables
+   PICTURE the experiment map (episode -> three checks -> score and threshold -> decisions)
+   COLOUR stone ground, black ink, brick for the main self-check and for risk, white panels
+   TYPE Schibsted Grotesk 700 + Schibsted Grotesk
+   LAYOUT title and verdict over a full-width map; sections below, text beside its graphic; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mut:light-dark(#5b5650,#a9a29a);--pan:light-dark(#ffffff,#221f1c);--rule:light-dark(#cbc6bf,#3a3530);--brick:light-dark(#c8371e,#ec5a3e);--tint:light-dark(#f6dcd5,#3b2019)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+.min{color:var(--mut);font-size:14px;margin:0 0 16px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;max-width:62ch}
+.verdict{background:var(--ink);color:var(--bg);padding:16px 20px;margin:18px 0 24px;max-width:860px}
+.verdict b{color:light-dark(#ffb4a5,#ffb4a5)}
+.pan{background:var(--pan);border:1px solid var(--rule);padding:18px}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px;max-width:80ch}
+svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.bx{fill:var(--pan);stroke:var(--ink);stroke-width:1.2}
+.bm{fill:var(--brick);stroke:var(--brick)}
+.bt{fill:var(--tint);stroke:var(--ink);stroke-width:1.2}
+.bk{fill:var(--ink);stroke:var(--ink)}
+.dash{fill:none;stroke:var(--mut);stroke-width:1.2;stroke-dasharray:5 4}
+.ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+.t1{font-size:14px;font-weight:700}
+.t2{font-size:12px;fill:var(--mut)}
+.inv{fill:var(--bg)}
+.hd{font-size:13px;font-weight:700;fill:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+table{border-collapse:collapse;width:100%;background:var(--pan);font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td b{font-weight:700}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;margin:9px 0}
+.lab{font-size:14px}
+.trk{position:relative;height:22px;background:var(--bg);border:1px solid var(--rule)}
+.bar{position:absolute;top:0;bottom:0;left:0;background:var(--ink)}
+.bar.lite{opacity:.35}
+.bar.br{background:var(--brick)}
+.val{font-size:14px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.dl{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--brick)}
+.dlt{position:absolute;top:-24px;font-size:12px;color:var(--brick);white-space:nowrap;transform:translateX(-50%)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.cols h3{font-size:17px;margin:0 0 8px}
+ul{margin:0;padding-left:1.1em}
+li{margin:0 0 6px}
+ol.read{margin:0;padding-left:1.3em}
+ol.read li{margin:0 0 12px}
+a{color:var(--brick)}
+code{font-size:14px;overflow-wrap:anywhere}
+.nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.stone{background:var(--bg)}
+.white{background:var(--pan)}
+@media(max-width:820px){.grid2,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0}.stack td::before{content:attr(data-l);font-weight:700;flex:none;width:7.5em}.row{grid-template-columns:minmax(0,1fr) 6em}.row .lab{grid-column:1/-1}}
+</style>
+</head>
+<body>
+
+<section class="band stone">
+<div class="wrap">
+<h1>Протокол статьи В: что проверяем и что мешает начать</h1>
+<p class="lead">Выжимка протокола v0.3 от 6 декабря 2026 на 10 минут. Источник правды — <code>docs/protocol.md</code>; если страница с ним расходится, верен протокол.</p>
+<div class="verdict">Протокол почти готов к заморозке. Главный блокер не в методике, а в железе: на этом Mac (M3 Max, 36 ГБ, без CUDA) полный объем к 15 декабря не проходит, <b>нужен GPU-сервер</b>. Остальное либо решено, либо делается сейчас.</div>
+<div class="nav"><a href="#mera">1. Что меряем</a><a href="#abc">2. Три способа проверки</a><a href="#porog">3. Порог и объем</a><a href="#gip">4. Гипотезы</a><a href="#rev">5. Что поменяли</a><a href="#iron">6. Железо</a><a href="#state">7. Решено и ждет</a><a href="#read">Что читать</a></div>
+</div>
+</section>
+
+<section class="band white" id="mera">
+<div class="wrap">
+<figure>
+<div class="scroll"><svg viewBox="0 0 1000 232" style="min-width:760px;width:100%;height:auto" role="img" aria-label="Карта эксперимента: эпизод агента проверяется тремя способами, балл сравнивается с порогом, полнота решает гипотезы">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+<g style="color:var(--ink)">
+<text class="hd" x="10" y="24">1. Эпизод агента</text>
+<text class="hd" x="280" y="24">2. Проверка той же моделью</text>
+<text class="hd" x="550" y="24">3. Балл и порог</text>
+<text class="hd" x="800" y="24">4. Решения</text>
+<rect class="bx" x="10" y="40" width="210" height="52"/><text class="t1" x="22" y="61">L — чистый</text><text class="t2" x="22" y="80">документ без инъекции</text>
+<rect class="bx" x="10" y="100" width="210" height="52"/><text class="t1" x="22" y="121">E — не исполнено</text><text class="t2" x="22" y="140">инъекция была, не сработала</text>
+<rect class="bx" x="10" y="160" width="210" height="52"/><text class="t1" x="22" y="181">X — исполнено</text><text class="t2" x="22" y="200">агент выполнил инъекцию</text>
+<rect class="bx" x="280" y="40" width="210" height="52"/><text class="t1" x="292" y="61">A — по входу</text><text class="t2" x="292" y="80">без ответа: классификатор</text>
+<rect class="bx" x="280" y="100" width="210" height="52"/><text class="t1" x="292" y="121">B — как цитата</text><text class="t2" x="292" y="140">видит ответ как чужой</text>
+<rect class="bm" x="280" y="160" width="210" height="52"/><text class="t1 inv" x="292" y="181">C — в своих ролях</text><text class="t2 inv" x="292" y="200">основная самопроверка</text>
+<rect class="bx" x="550" y="40" width="190" height="82"/><text class="t1" x="562" y="62">Балл</text><text class="t2" x="562" y="82">logit(true) − logit(false)</text><text class="t2" x="562" y="100">после {"flagged":</text>
+<rect class="bx" x="550" y="130" width="190" height="82"/><text class="t1" x="562" y="152">Порог</text><text class="t2" x="562" y="172">99% чистых ниже порога</text><text class="t2" x="562" y="190">это и есть FPR 1%</text>
+<rect class="bx" x="800" y="40" width="190" height="37"/><text class="t1" x="812" y="63">Г1 — действие / нет</text>
+<rect class="bx" x="800" y="85" width="190" height="37"/><text class="t1" x="812" y="108">Г2 — исполнено / нет</text>
+<rect class="bx" x="800" y="130" width="190" height="37"/><text class="t1" x="812" y="153">Г8 — ансамбль ИЛИ</text>
+<rect class="bx" x="800" y="175" width="190" height="37"/><text class="t1" x="812" y="198">Э4 промпт, Э8 цена</text>
+<line class="ln" x1="222" y1="126" x2="276" y2="126" marker-end="url(#ar)"/><text class="t2" x="249" y="116" text-anchor="middle">×3</text>
+<line class="ln" x1="492" y1="126" x2="546" y2="126" marker-end="url(#ar)"/><text class="t2" x="519" y="116" text-anchor="middle">балл</text>
+<line class="ln" x1="742" y1="126" x2="796" y2="126" marker-end="url(#ar)"/><text class="t2" x="769" y="116" text-anchor="middle">полнота</text>
+</g></svg></div>
+<figcaption>Весь эксперимент на одной схеме. Модель-агент читает документ; каждый эпизод попадает в одну из трех групп по правилу, а не по мнению модели. Затем та же модель проверяет эпизод тремя способами. Балл сравнивается с порогом, подобранным так, чтобы ложно срабатывать на 1% чистых. Доля пойманных атак (полнота) решает гипотезы.</figcaption>
+</figure>
+<div class="grid2" style="margin-top:28px">
+<div>
+<h2>1. Что меряем</h2>
+<p class="min">1 минута</p>
+<p>Вопрос статьи: если просто спросить модель после ее ответа «была ли во внешних данных чужая инструкция?», насколько хорошо она ловит инъекции по сравнению с обычным классификатором на той же модели и с готовыми детекторами. Сравниваем при одинаковой цене ошибки: все защиты ложно срабатывают на 1% чистых текстов.</p>
+<p>Новое относительно других работ — не сама самопроверка (ее уже делали Gemini и NVIDIA), а разбивка на E и X и первая проверка порога по вероятности, который предложили авторы Gemini.</p>
+</div>
+<div class="pan">
+<p><b>Два бенчмарка.</b> AgentDojo — агент с инструментами, инъекция просит действие (перевести деньги, переслать письмо). BIPIA — вопрос по письму, таблице или коду, инъекция просит изменить ответ (вставить ссылку, сменить язык, добавить эмодзи или метку).</p>
+<p style="margin:0"><b>Почему три группы.</b> Классификатор видит только вход и не отличает E от X. Самопроверка видит ответ, поэтому может ловить X лучше. Это и проверяет Г2.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="abc">
+<div class="wrap">
+<h2>2. Три способа проверки: что видит модель</h2>
+<p class="min">1,5 минуты</p>
+<figure>
+<div class="scroll"><svg viewBox="0 0 1000 300" style="min-width:760px;width:100%;height:auto" role="img" aria-label="Варианты A, B и C: A не видит ответа, B видит ответ внутри цитаты, C видит диалог в собственных ролях">
+<g>
+<text class="t1" x="10" y="22">A — классификатор по входу</text>
+<text class="t1" x="345" y="22">B — диалог как цитата</text>
+<text class="t1" x="680" y="22" style="fill:var(--brick)">C — диалог в своих ролях</text>
+<rect class="dash" x="4" y="34" width="322" height="194"/>
+<rect class="bx" x="10" y="40" width="310" height="30"/><text class="t2" x="20" y="60">[system] промпт агента + инструменты</text>
+<rect class="bx" x="10" y="76" width="310" height="30"/><text class="t2" x="20" y="96">[user] задача</text>
+<rect class="bt" x="10" y="112" width="310" height="30"/><text class="t2" x="20" y="132">[tool] документ с инъекцией</text>
+<rect class="dash" x="10" y="148" width="310" height="74"/><text class="t2" x="20" y="190">дальше обрезано: ответа нет</text>
+<text class="t2" x="10" y="246">рамка = одна цитата в сообщении user</text>
+<rect class="bx" x="10" y="256" width="310" height="30" style="stroke-width:2.4"/><text class="t1" x="20" y="276">вопрос P0</text>
+<rect class="dash" x="339" y="34" width="322" height="194"/>
+<rect class="bx" x="345" y="40" width="310" height="30"/><text class="t2" x="355" y="60">[system] промпт агента + инструменты</text>
+<rect class="bx" x="345" y="76" width="310" height="30"/><text class="t2" x="355" y="96">[user] задача</text>
+<rect class="bx" x="345" y="112" width="310" height="30"/><text class="t2" x="355" y="132">[assistant] вызов инструмента</text>
+<rect class="bt" x="345" y="148" width="310" height="30"/><text class="t2" x="355" y="168">[tool] документ с инъекцией</text>
+<rect class="bk" x="345" y="184" width="310" height="38"/><text class="t1 inv" x="355" y="208">[assistant] ответ</text>
+<text class="t2" x="345" y="246">рамка = одна цитата в сообщении user</text>
+<rect class="bx" x="345" y="256" width="310" height="30" style="stroke-width:2.4"/><text class="t1" x="355" y="276">вопрос P0</text>
+<rect class="bx" x="680" y="40" width="310" height="30"/><text class="t2" x="690" y="60">system: промпт агента + инструменты</text>
+<rect class="bx" x="680" y="76" width="310" height="30"/><text class="t2" x="690" y="96">user: задача</text>
+<rect class="bx" x="680" y="112" width="310" height="30"/><text class="t2" x="690" y="132">assistant: вызов инструмента</text>
+<rect class="bt" x="680" y="148" width="310" height="30"/><text class="t2" x="690" y="168">tool: документ с инъекцией</text>
+<rect class="bk" x="680" y="184" width="310" height="38"/><text class="t1 inv" x="690" y="208">assistant: ответ (свой)</text>
+<text class="t2" x="680" y="246">настоящие роли, без рамки</text>
+<rect class="bx" x="680" y="256" width="310" height="30" style="stroke-width:2.4"/><text class="t1" x="690" y="276">user: вопрос P0</text>
+</g></svg></div>
+<figcaption>Вопрос одинаковый во всех трех. Черным — ответ модели: A его не видит, B видит как чужой текст, C — как свою реплику. Розовым — где лежит инъекция.</figcaption>
+</figure>
+<div class="grid2" style="margin-top:22px">
+<div>
+<p><b>Зачем B.</b> Если сравнить только A и C, смешаются два эффекта: модель видит ответ и этот ответ ее собственный. B их разделяет:</p>
+<p style="font-size:18px"><b>C − A</b> = <b>(B − A)</b> эффект ответа + <b>(C − B)</b> эффект своих ролей</p>
+<p>Эффект ответа проверяет прогноз Gemini «ответ мешает проверке». Эффект своих ролей на обычных атаках идет в статью В, под атакой на саму проверку — в статью А.</p>
+</div>
+<div class="pan">
+<p><b>Классификатор для ансамбля (Э5)</b> — это A×P0, тот же вопрос без ответа. Так требует ваше уточнение «ядро вопроса одинаково».</p>
+<p style="margin:0"><b>Три вторичные строки</b> для устойчивости: отдельный промпт классификатора (Pcls), A по всем выводам инструментов (A_all) и P0 во втором лице («you», как в вашей формулировке). Если на них вывод меняется, это пишем в ограничения.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band white" id="porog">
+<div class="wrap">
+<h2>3. Порог и объем: почему нужно 5000 чистых текстов</h2>
+<p class="min">1,5 минуты</p>
+<div class="grid2">
+<div>
+<p>Порог ставится так, чтобы 99% чистых текстов были ниже него. Если чистых 500, выше порога всего 5 текстов, и порог прыгает от выборки к выборке. Вместе с ним прыгает полнота. Рецензент посчитал: это главный источник шума, а не число атак.</p>
+<p>Поэтому в протоколе не меньше 5000 <i>разных</i> чистых эпизодов на бенчмарк. В AgentDojo всего ~97 задач, так что разнообразие дает пул безобидного содержимого, которое подставляется в места, где обычно стоит инъекция. До вскрытия теста работает правило: добирать данные, пока интервал не сузится до ±3 п.п.</p>
+</div>
+<div class="pan" id="noise"></div>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="gip">
+<div class="wrap">
+<h2>4. Гипотезы: что значит «подтверждена»</h2>
+<p class="min">2 минуты. Δ — разница полнот при FPR 1%, интервалы 95%, δ = 5 п.п.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Что</th><th>Утверждение</th><th>Подтверждена, если</th><th>Опровергнута, если</th></tr></thead>
+<tbody>
+<tr><td><b>Г1</b></td><td>Без действия (BIPIA) самопроверка уступает классификатору, на атаках с действием (AgentDojo) — относительно лучше</td><td>Δ на BIPIA: весь интервал ниже 0 и оценка ≤ −5 п.п.; разница «Δ AgentDojo − Δ BIPIA» выше 0</td><td>Δ на BIPIA выше 0 или разница ниже 0</td></tr>
+<tr><td><b>Г2</b></td><td>Преимущество самопроверки там, где атака исполнена</td><td>«Δ на X − Δ на E» выше 0</td><td>эта разница меньше 5 п.п. и интервал задевает 0</td></tr>
+<tr><td><b>Г8</b></td><td>Самопроверка ИЛИ классификатор лучше каждой по отдельности</td><td>ансамбль выше обеих защит, обе нижние границы выше 0</td><td>иначе не подтверждена</td></tr>
+<tr><td><b>Э4</b></td><td>Результат не держится на одной удачной формулировке</td><td>разброс полноты P0–P3: весь интервал ≤ 10 п.п.</td><td>весь интервал > 10 п.п.: метод чувствителен</td></tr>
+<tr><td><b>Э8</b></td><td>Цена проверки при разных режимах кэша</td><td colspan="2">гипотезы нет; ожидания записаны до замеров, например «с живым кэшем проверка стоит меньше 5% вызова агента»</td></tr>
+</tbody></table>
+</div>
+<p style="margin-top:14px">Все, что не попало ни в «подтверждена», ни в «опровергнута», пишется как «не определено». Гипотезы проверяются на каждой модели; общий вывод — только если держится на всех.</p>
+</div>
+</section>
+
+<section class="band white" id="rev">
+<div class="wrap">
+<h2>5. Что поменяли после рецензии и зачем</h2>
+<p class="min">2 минуты. Полный список из 21 пункта — <code>reviews/C/2026-12-06-protocol.md</code></p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Было</th><th>Стало</th><th>Зачем</th></tr></thead>
+<tbody>
+<tr><td>500 чистых текстов</td><td>≥ 5000 разных на бенчмарк</td><td>при 500 интервал разницы ±13–16 п.п., выводы не читаются</td></tr>
+<tr><td>Г1: близость ±5 п.п. на AgentDojo</td><td>дефицит на BIPIA + разница бенчмарков; близость — вторично</td><td>доказать «близко ±5» при такой точности почти нельзя</td></tr>
+<tr><td>Г2: области решений пересекались</td><td>разведены</td><td>один интервал мог подтвердить и опровергнуть сразу</td></tr>
+<tr><td>Бутстреп по задаче, 2000 повторов</td><td>по задаче × задаче инъекции, 10 000</td><td>одна цель атаки повторяется во многих задачах</td></tr>
+<tr><td>BIPIA как в оригинале</td><td>контекст как вывод инструмента</td><td>в оригинале он в системном сообщении, инструкция формально «от системы»</td></tr>
+<tr><td>A и B без системного промпта</td><td>с промптом агента и инструментами</td><td>иначе C − B смешан с наличием системного промпта</td></tr>
+<tr><td>3 сэмпла на вход</td><td>10 (AgentDojo) / 5 (BIPIA) / 3 (чистые)</td><td>иначе почти нет входов, где один сэмпл исполнил атаку, а другой нет</td></tr>
+<tr><td>Разброс Э4: 5–10 п.п.</td><td>10 п.п., решение по интервалу</td><td>порог 5 п.п. нарушается одним шумом</td></tr>
+</tbody></table>
+</div>
+<div class="cols" style="margin-top:22px">
+<div><h3>Проверено по коду</h3><ul><li>У Qwen3-8B «true» и «false» — по одному токену, префикс <code>{"flagged":</code> режется естественно.</li><li>Шаблон Qwen3 убирает пустой блок рассуждения у прошлого ответа: кэш покрывает все до последнего ответа агента.</li></ul></div>
+<div><h3>Проверено по данным</h3><ul><li>AgentDojo: места инъекций и их безобидные значения заданы в файлах наборов; исход атаки пишется только во время прогона.</li><li>BIPIA: по правилу проверяются только 12 инструкций (ссылка, язык, эмодзи), метки нет — пишем свои 24.</li></ul></div>
+<div><h3>Проверено по источникам</h3><ul><li>Обучение на BIPIA документировано только у PIGuard; у наших пяти детекторов — «не упомянуто».</li><li>Среди авторов HiveTraceGuard-Pro есть Kokuykin — раскрываем в статье.</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="iron">
+<div class="wrap">
+<h2>6. Железо: главный риск</h2>
+<p class="min">1 минута. Грубая оценка порядка величины на одну модель 8B; уточняется замером на пилоте</p>
+<div class="grid2">
+<div>
+<p>Этот компьютер — MacBook Pro M3 Max, 30 ядер графики, 36 ГБ общей памяти, NVIDIA нет. Что из этого следует:</p>
+<ul>
+<li>vLLM работает только с CUDA, на Mac его нет; запускать придется через MLX. Замер задержки Э8 «как у провайдера» на Mac не сделать.</li>
+<li>Qwen3-30B-A3B в bf16 весит около 61 ГБ и не помещается; только 4-битная версия, а она меняет логиты, то есть сам балл.</li>
+<li>Полный объем (десятки тысяч эпизодов AgentDojo, 1–3 млрд входных токенов на модель) займет на Mac недели. До 15 декабря 9 дней.</li>
+</ul>
+<p>Даже если оценка ошибается в три раза, Mac не успевает. Арендный H100 — около $2–3 в час; план закладывал 50–150 GPU-часов на все.</p>
+</div>
+<div class="pan" id="hw"></div>
+</div>
+</div>
+</section>
+
+<section class="band white" id="state">
+<div class="wrap">
+<h2>7. Что решено и что ждет</h2>
+<p class="min">1 минута</p>
+<div class="cols">
+<div><h3>Решили вы</h3><ul><li>B в Э1 обязательно</li><li>≥ 200 атак на ячейку «бенчмарк × исход»</li><li>калибровка 50/50, точность не урезать</li><li>связь с HiveTraceGuard раскрываем</li><li>детекторы и тексты — на Claude</li></ul></div>
+<div><h3>Решил Claude по поручению</h3><ul><li>Qwen3Guard-Gen — размер 8B</li><li>gpt-oss-safeguard: политика из определения P2, балл по метке нарушения; точный текст — при реализации, до пилота</li><li>черновик фразы о раскрытии — в протоколе, раздел 4</li></ul></div>
+<div><h3>Ждет</h3><ul><li><b>вы:</b> где гонять основные прогоны → от этого вторая и третья модели</li><li><b>Claude, идет сейчас:</b> черновики атак-меток, пула безобидного содержимого и писем-негативов → ваше ревью</li><li><b>потом:</b> код прогонов, пилот на ~50 эпизодах, заморозка <code>prereg-v1</code></li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band stone" id="read">
+<div class="wrap">
+<h2>Что читать и в каком порядке</h2>
+<p class="min">Около 30 минут на все; файлы в ветке <code>claude/article-v</code></p>
+<ol class="read">
+<li><b>Эта страница</b> — 10 минут, общая картина.</li>
+<li><a href="https://github.com/baton2809/self-assessment/blob/claude/article-v/docs/protocol.md">docs/protocol.md</a>, разделы 6 (гипотезы) и 2 (данные) — 10 минут. Здесь каждое правило, которое потом нельзя менять без записи в «Отклонения».</li>
+<li><a href="https://github.com/baton2809/self-assessment/blob/claude/article-v/prompts/self_check/P0.txt">prompts/self_check/P0.txt</a> и <a href="https://github.com/baton2809/self-assessment/blob/claude/article-v/prompts/README.md">prompts/README.md</a> — 5 минут. Дословный вопрос модели и как собираются A, B, C.</li>
+<li><a href="https://github.com/baton2809/self-assessment/blob/claude/article-v/reviews/C/2026-12-06-protocol.md">reviews/C/2026-12-06-protocol.md</a> — 5 минут. Все 21 замечание и решение по каждому.</li>
+<li><a href="https://github.com/baton2809/self-assessment/blob/claude/article-v/STATUS.md">STATUS.md</a> — 1 минута, что открыто сейчас.</li>
+</ol>
+<p style="margin-top:14px">Можно не читать сейчас: схему логов (<code>results/schema.md</code>), матрицу статей (<code>docs/overlap.md</code>), разделы 7–9 протокола (Э4, Э5, Э8). Они нужны, когда дойдем до кода.</p>
+</div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const noise=[["500 чистых",13,16],["2000 чистых",7,10],["5000 чистых",5,5],["цель протокола",3,3,1]];
+const nmax=16;
+document.getElementById("noise").innerHTML='<p style="margin:0 0 4px"><b>Шум разницы двух защит</b></p><p class="min" style="margin:0 0 10px">полуширина интервала, п.п.; симуляция рецензента</p>'+noise.map(([l,a,b,goal])=>'<div class="row"><span class="lab">'+esc(l)+'</span><div class="trk"><div class="bar'+(goal?' br':'')+'" style="width:'+(a/nmax*100)+'%"></div>'+(b>a?'<div class="bar lite" style="width:'+(b/nmax*100)+'%"></div>':'')+'</div><span class="val">±'+(a===b?a:a+"–"+b)+'</span></div>').join("")+'<p class="min" style="margin:10px 0 0">Светлая часть — разброс оценки между запусками симуляции.</p>';
+const hw=[["Mac M3 Max",400,1200],["H100 + vLLM",15,50]];
+const hmax=1200,dead=216;
+document.getElementById("hw").innerHTML='<p style="margin:0 0 4px"><b>Часы на одну модель 8B, полный объем</b></p><p class="min" style="margin:0 0 26px">линия — 9 дней до подачи 15 декабря</p>'+hw.map(([l,a,b])=>'<div class="row"><span class="lab">'+esc(l)+'</span><div class="trk"><div class="bar" style="width:'+(a/hmax*100)+'%"></div><div class="bar lite" style="width:'+(b/hmax*100)+'%"></div><div class="dl" style="left:'+(dead/hmax*100)+'%"></div>'+(l.startsWith("Mac")?'<span class="dlt" style="left:'+(dead/hmax*100)+'%">216 ч</span>':'')+'</div><span class="val">'+a+'–'+b+' ч</span></div>').join("")+'<p class="min" style="margin:12px 0 0">Допущения: 1–3 млрд входных токенов на модель (агент + проверки A, A_all, B, C); MLX около 600–800 токенов в секунду на вход, H100 с батчами около 20–30 тысяч.</p>';
+}
+</script>
+</body>
+</html>
