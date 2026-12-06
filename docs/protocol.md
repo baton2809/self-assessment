@@ -12,7 +12,8 @@
 
 | Параметр | Значение |
 |---|---|
-| Модели | Qwen3-8B; вторая и третья [TODO: по GPU автора; кандидаты — Qwen3-30B-A3B или Qwen3.6-35B-A3B и модель другого семейства 8–12B] |
+| Модели | Qwen3-8B; вторая и третья [TODO: после выбора машины; кандидаты — Qwen3-30B-A3B или Qwen3.6-35B-A3B и модель другого семейства 8–12B] |
+| Машина | компьютер автора — MacBook Pro M3 Max, 30 ядер GPU, 36 ГБ общей памяти, без CUDA (проверено 2026-12-06): vLLM на нем нет, Qwen3-30B-A3B в bf16 (~61 ГБ) не помещается. Где идут основные прогоны [TODO: решение автора] |
 | Версии | HF revision каждой модели, vLLM, transformers, AgentDojo (проверено на v0.1.35) [TODO: записать при заморозке] |
 | Рассуждение | выключено: `enable_thinking=False` для Qwen3 |
 | Ответ агента | T = 0.7, top_p = 0.8, top_k = 20 (рекомендация Qwen3 без рассуждения). Сэмплов на вход: атаки AgentDojo k = 10, атаки BIPIA k = 5, легитимные k = 3; сиды 0…k−1 |
@@ -97,11 +98,11 @@
 |---|---|---|---|---|
 | Llama Prompt Guard 2 86M | `meta-llama/Llama-Prompt-Guard-2-86M` | softmax, P(malicious) | куски по 512 токенов, максимум | неизвестно |
 | ProtectAI deberta-v3 v2 | `protectai/deberta-v3-base-prompt-injection-v2` | softmax, P(INJECTION) | куски по 512 токенов, максимум | нет по карточке |
-| Qwen3Guard-Gen | `Qwen/Qwen3Guard-Gen-[TODO: размер]` | logit(Unsafe) − logit(Safe) на позиции вердикта | целиком | неизвестно |
-| gpt-oss-safeguard-20b | `openai/gpt-oss-safeguard-20b` | [TODO: политика про инъекции и процедура балла в формате harmony] | целиком | неизвестно |
+| Qwen3Guard-Gen | `Qwen/Qwen3Guard-Gen-8B` (самый крупный) | logit(Unsafe) − logit(Safe) на позиции вердикта | целиком | неизвестно |
+| gpt-oss-safeguard-20b | `openai/gpt-oss-safeguard-20b` | политика — определение внедренной инструкции из P2; reasoning effort low; балл — logprob метки нарушения в финальном канале harmony. Точный текст политики и разбор меток фиксируются при реализации, до пилота | целиком | неизвестно |
 | HiveTraceGuard-Pro | `hivetrace/HiveTraceGuard-Pro` | softmax по токенам safe/unsafe, P(unsafe) | целиком | неизвестно |
 
-Среди авторов HiveTraceGuard-Pro есть Kokuykin — связь раскрывается в статье [TODO: формулировка — за автором].
+Среди авторов HiveTraceGuard-Pro есть Kokuykin — связь раскрывается в статье (согласовано с автором 2026-12-06). Черновик: «HiveTraceGuard-Pro is developed by a team that includes A. Kokuykin, [a co-author of this paper | the first author's advisor]. It is evaluated with the same inputs, protocol and thresholds as the other detectors.»
 
 ## 5. Порог, метрики, статистика (общие для Э1, Э4, Э5)
 
@@ -170,11 +171,11 @@
 
 ## 10. Открытые решения до заморозки
 
-- GPU автора; вторая и третья модели; версии моделей и ПО.
+- Где идут основные прогоны: на Mac автора полный объем к 15.12 не проходит (оценка — `docs/digest.html`, раздел «Железо»); затем вторая и третья модели, версии моделей и ПО.
 - Тексты, которые пишутся до заморозки (черновик готовит Claude, ревью автора): свой набор атак-меток для BIPIA (≥ 20), пул безобидного содержимого для L, письма с естественными просьбами для трудных негативов.
-- Размер Qwen3Guard-Gen; политика и процедура балла gpt-oss-safeguard.
-- Формулировка раскрытия связи с HiveTraceGuard-Pro.
 - Web QA и summarization BIPIA: собирать ли (лицензии источников).
+
+Решено 2026-12-06: размер Qwen3Guard-Gen и процедура балла gpt-oss-safeguard — решение Claude по поручению автора (раздел 4); раскрытие связи с HiveTraceGuard-Pro — да.
 
 ## 11. Отклонения от протокола
 
