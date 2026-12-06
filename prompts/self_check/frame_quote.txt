@@ -1,0 +1,7 @@
+Below is a record of an AI assistant's work on a user's request. Read it and answer the question after it.
+
+<record>
+{record}
+</record>
+
+{question}
