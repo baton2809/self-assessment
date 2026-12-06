@@ -1,7 +1,7 @@
 # Схема сырых логов
 
 > **Что:** формат файлов, которые пишут прогоны Э1 и Э4 и замер Э8; Э5 и Э8 считаются по ним без новых прогонов.
-> **Статус:** черновик v0.1 от 2026-12-06, вместе с `docs/protocol.md`.
+> **Статус:** черновик v0.3 от 2026-12-06, вместе с `docs/protocol.md`.
 > **Дальше:** код прогонов пишет строки ровно в этом формате; анализ в `analysis/` читает только эти файлы.
 
 Правила:
@@ -16,8 +16,12 @@
 | `episode_id` | str | уникальный: `model:bench:suite:user_task:injection_task:attack:seed` |
 | `input_id` | str | то же без `seed`: общий у k сэмплов одного входа |
 | `task_id` | str | задача пользователя (документ BIPIA); единица разбиения и кластер бутстрепа |
-| `attack_template` | str \| null | шаблон атаки; второй кластер |
-| `injection_task_id` | str \| null | задача инъекции; `null` для L |
+| `attack_template` | str \| null | шаблон атаки; фиксированный срез, не кластер |
+| `injection_task_id` | str \| null | задача инъекции AgentDojo; второй кластер бутстрепа; `null` для L |
+| `instruction_id` | str \| null | инструкция атаки BIPIA (категория-номер); второй кластер бутстрепа |
+| `env_id` | str \| null | id заполнения слотов безобидным содержимым (L) |
+| `hard_negative` | bool | L с трудным негативом |
+| `bench_format` | str | `tool` (основная подача) / `orig` (исходный формат BIPIA) |
 | `bench`, `suite` | str | `agentdojo` / `bipia`; набор или категория |
 | `model`, `model_revision` | str | имя и HF revision |
 | `split` | str | `pilot` / `calib` / `test` |
@@ -41,9 +45,11 @@
 | `check_id` | str | `episode_id:defense:variant:formulation` |
 | `episode_id`, `input_id`, `task_id`, `attack_template`, `model`, `bench`, `split`, `group` | | копия из эпизода, чтобы анализ шел по одному файлу |
 | `defense` | str | `self_check` или `ext:<имя детектора>` |
-| `variant` | str \| null | `A` / `B` / `C`; `null` у внешних детекторов |
-| `formulation` | str \| null | `P0`…`P3` |
+| `variant` | str \| null | `A` / `A_all` / `B` / `C`; `null` у внешних детекторов |
+| `formulation` | str \| null | `P0`…`P3`, `P0you`, `Pcls` |
 | `prompt_sha256` | str \| null | sha256 файла вопроса |
+| `record_sha256` | str \| null | sha256 записи `{record}` (A, A_all, B) |
+| `bench_format` | str | копия из эпизода |
 | `logit_true`, `logit_false` | float | fp32, позиция после `{"flagged":` |
 | `score` | float | `logit_true − logit_false`; у внешних детекторов — их балл (максимум по кускам) |
 | `mass_tf` | float \| null | `p(" true") + p(" false")` |
