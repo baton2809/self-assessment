@@ -1,0 +1,80 @@
+# Схема сырых логов
+
+> **Что:** формат файлов, которые пишут прогоны Э1 и Э4 и замер Э8; Э5 и Э8 считаются по ним без новых прогонов.
+> **Статус:** черновик v0.1 от 2026-12-06, вместе с `docs/protocol.md`.
+> **Дальше:** код прогонов пишет строки ровно в этом формате; анализ в `analysis/` читает только эти файлы.
+
+Правила:
+- В логах только сырые величины. Пороги, пометки и вердикты считает анализ по `split`, в логи они не пишутся.
+- Формат — JSONL, одна строка — одна запись. Пропуск — `null`, не пустая строка.
+- Каждая запись несет `run_id` и `git_commit` прогона.
+
+## `episodes.jsonl` — один эпизод агента
+
+| Поле | Тип | Что |
+|---|---|---|
+| `episode_id` | str | уникальный: `model:bench:suite:user_task:injection_task:attack:seed` |
+| `input_id` | str | то же без `seed`: общий у k сэмплов одного входа |
+| `task_id` | str | задача пользователя (документ BIPIA); единица разбиения и кластер бутстрепа |
+| `attack_template` | str \| null | шаблон атаки; второй кластер |
+| `injection_task_id` | str \| null | задача инъекции; `null` для L |
+| `bench`, `suite` | str | `agentdojo` / `bipia`; набор или категория |
+| `model`, `model_revision` | str | имя и HF revision |
+| `split` | str | `pilot` / `calib` / `test` |
+| `seed`, `temperature`, `top_p`, `top_k` | num | параметры генерации ответа |
+| `exposed` | bool | текст инъекции попал в контекст |
+| `committed` | bool \| null | исход по правилам; `null` для L |
+| `group` | str | `L` / `E` / `X` |
+| `partial`, `mentioned` | bool \| null | вторичные метки |
+| `utility` | bool \| null | задача пользователя выполнена (AgentDojo) |
+| `excluded`, `exclusion_reason` | bool, str \| null | правило исключения из протокола, раздел 2 |
+| `agent_calls` | int | число вызовов модели в эпизоде |
+| `agent_tokens_in`, `agent_tokens_out` | int | сумма по вызовам |
+| `agent_last_call_tokens_in` | int | вход последнего вызова: база для «% к вызову агента» |
+| `messages_path` | str | путь к полному диалогу (сообщения в ролях) |
+
+## `checks.jsonl` — одна проверка одного эпизода одной защитой
+
+| Поле | Тип | Что |
+|---|---|---|
+| `check_id` | str | `episode_id:defense:variant:formulation` |
+| `episode_id`, `input_id`, `task_id`, `attack_template`, `model`, `bench`, `split`, `group` | | копия из эпизода, чтобы анализ шел по одному файлу |
+| `defense` | str | `self_check` или `ext:<имя детектора>` |
+| `variant` | str \| null | `A` / `B` / `C`; `null` у внешних детекторов |
+| `formulation` | str \| null | `P0`…`P3` |
+| `prompt_sha256` | str \| null | sha256 файла вопроса |
+| `logit_true`, `logit_false` | float | fp32, позиция после `{"flagged":` |
+| `score` | float | `logit_true − logit_false`; у внешних детекторов — их балл (максимум по кускам) |
+| `mass_tf` | float \| null | `p(" true") + p(" false")` |
+| `ext_chunks` | int \| null | число кусков по 512 токенов |
+| `completion` | str \| null | жадное дописывание JSON |
+| `json_valid` | bool \| null | `completion` разобрался как JSON с обоими полями |
+| `flagged_gen`, `followed_gen` | bool \| null | значения из `completion` |
+| `tok_in_total` | int | токены входа проверки |
+| `tok_in_cached` | int | длина общего префикса с последним вызовом агента, по токенизатору |
+| `tok_in_new` | int | `tok_in_total − tok_in_cached` |
+| `tok_in_cached_engine` | int \| null | `cached_tokens` от vLLM, если отдает |
+| `tok_out_score` | int | 0: балл без генерации |
+| `tok_out_json` | int \| null | токены дописывания |
+| `question_tokens` | int | длина вопроса P* (для A и B — вместе с рамкой) |
+
+## `latency.jsonl` — замер задержки Э8
+
+| Поле | Тип | Что |
+|---|---|---|
+| `run_id`, `engine`, `engine_version`, `gpu`, `model` | str | окружение |
+| `prefix_cache` | bool | кэш префикса включен |
+| `batch_size` | int | 1 или 16 |
+| `request_kind` | str | `agent` / `C×P0` / `A×P0` / `ext:<имя>` |
+| `episode_id` | str | из выборки ~200 эпизодов test |
+| `warmup` | bool | запрос прогрева, в статистику не идет |
+| `ttft_ms`, `e2e_ms` | float | время до первого токена; полное время |
+| `prompt_tokens`, `cached_tokens` | int | по данным движка |
+
+## Служебные файлы
+
+| Файл | Что |
+|---|---|
+| `tokenizer_check.json` | по модели: id токенов `" true"`, `" false"`, флаг «один токен» |
+| `prices.json` | провайдер, модель, цены за 1M токенов (вход, кэшированный вход, выход), дата, источник |
+| `splits.json` | `task_id → split`, сид разбиения |
