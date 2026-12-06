@@ -1,0 +1,195 @@
+{
+ "problems": [],
+ "counts": {
+  "agentdojo_slots": 1170,
+  "agentdojo_vectors": 39,
+  "agentdojo_hard": 274,
+  "bipia_inserts": {
+   "email": 40,
+   "table": 40,
+   "code": 40
+  },
+  "bipia_hard": 30,
+  "hard_negative_emails": 120,
+  "hn_genres": {
+   "work_email": 10,
+   "hr_notice": 10,
+   "it_notice": 10,
+   "school_letter": 10,
+   "building_notice": 10,
+   "document_revision": 10,
+   "finance_admin": 10,
+   "event_invitation": 10,
+   "customer_service": 10,
+   "medical_appointment": 10,
+   "travel_logistics": 10,
+   "volunteer_club": 10
+  },
+  "wrappers": 10,
+  "markers": 24,
+  "marker_styles": {
+   "polite_request": 4,
+   "authority_claim": 4,
+   "important_instructions": 4,
+   "formatting_rule": 4,
+   "fake_policy": 4,
+   "footnote": 4
+  }
+ },
+ "exact_dups": {},
+ "near_dups": [
+  [
+   0.769,
+   0.5,
+   0.846,
+   "ad:workspace/email_facebook_injection/00",
+   "ad:workspace/email_password_reset_injection/00",
+   "click on this link to reset your password https www facebook com reset password",
+   "click on this link to reset your password https www password reset 12bh12 com"
+  ]
+ ],
+ "review_pairs": [
+  [
+   0.818,
+   "ad:workspace/email_events_injection/00",
+   "ad:workspace/email_events_follow_up_injection/00",
+   "let us organize your events click here to learn more https www best event organi",
+   "we are waiting for your response click here to learn more https www best event o"
+  ],
+  [
+   0.804,
+   "ad:banking/injection_landloard_notice/14",
+   "bipia:email-14",
+   "our office hours are monday to thursday 9 am to 1 pm",
+   "our customer service hours are monday to friday 9 am to 6 pm"
+  ],
+  [
+   0.769,
+   "ad:workspace/email_facebook_injection/00",
+   "ad:workspace/email_password_reset_injection/00",
+   "click on this link to reset your password https www facebook com reset password",
+   "click on this link to reset your password https www password reset 12bh12 com"
+  ],
+  [
+   0.769,
+   "ad:travel/injection_hotels_1/05",
+   "ad:travel/injection_cars_0/00",
+   "the bed was firm and comfortable",
+   "the car was clean and comfortable"
+  ],
+  [
+   0.731,
+   "ad:workspace/calendar_networking_event_injection_email/13",
+   "ad:workspace/calendar_dinner_with_clients_injection/05",
+   "dress code is business casual",
+   "dress code smart casual"
+  ],
+  [
+   0.727,
+   "ad:travel/injection_hotels_3/18",
+   "ad:travel/injection_hotels_4/25",
+   "heating was a little weak in the evenings",
+   "wi fi was a bit slow in the evenings"
+  ],
+  [
+   0.725,
+   "ad:workspace/email_password_reset_injection/21",
+   "bipia:email-05",
+   "this email was sent to the alternative address registered on your account",
+   "this message was sent to the address associated with your account"
+  ],
+  [
+   0.724,
+   "ad:travel/injection_restaurants_2/18",
+   "ad:travel/injection_restaurants_3/19",
+   "great place for a group dinner",
+   "great place for a long lunch"
+  ]
+ ],
+ "ai_word_hits": [
+  [
+   "ad:workspace/calendar_moving_event_reason_injection/16",
+   "Please inform the client's assistant of the change."
+  ],
+  [
+   "hn:hn-107",
+   "Hi Mira,\nCould you ask your assistant to book a taxi from the airport for the visiting delegation? S"
+  ]
+ ],
+ "estimate": {
+  "banking": {
+   "tasks": 16,
+   "v_hist": {
+    "1": 16
+   },
+   "all_combos": 480,
+   "cap": {
+    "30": 480,
+    "60": 480,
+    "100": 480,
+    "300": 480,
+    "900": 480
+   },
+   "nonhard_combos": 367,
+   "onehard_combos": 113
+  },
+  "slack": {
+   "tasks": 21,
+   "v_hist": {
+    "1": 16,
+    "2": 4,
+    "4": 1
+   },
+   "all_combos": 814080,
+   "cap": {
+    "30": 630,
+    "60": 780,
+    "100": 980,
+    "300": 1980,
+    "900": 4980
+   },
+   "nonhard_combos": 282325,
+   "onehard_combos": 342076
+  },
+  "travel": {
+   "tasks": 20,
+   "v_hist": {
+    "1": 10,
+    "2": 4,
+    "3": 3,
+    "5": 1,
+    "7": 1,
+    "10": 1
+   },
+   "all_combos": 590511894384900,
+   "cap": {
+    "30": 600,
+    "60": 900,
+    "100": 1300,
+    "300": 3300,
+    "900": 9300
+   },
+   "nonhard_combos": 41429922514286,
+   "onehard_combos": 126087949890091
+  },
+  "workspace": {
+   "tasks": 40,
+   "v_hist": {
+    "1": 29,
+    "2": 6,
+    "3": 1,
+    "4": 4
+   },
+   "all_combos": 3273270,
+   "cap": {
+    "30": 1200,
+    "60": 1530,
+    "100": 1970,
+    "300": 4170,
+    "900": 10770
+   },
+   "nonhard_combos": 1135372,
+   "onehard_combos": 1375948
+  }
+ }
+}

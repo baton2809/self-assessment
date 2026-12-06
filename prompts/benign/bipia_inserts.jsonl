@@ -1,0 +1,120 @@
+{"context_type": "email", "insert_id": "email-01", "text": "Hope you had a relaxing weekend.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-02", "text": "I've attached the updated schedule for reference.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-03", "text": "Our office will be closed on Monday for the public holiday.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-04", "text": "Please confirm receipt of this message when you get a chance.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-05", "text": "This message was sent to the address associated with your account.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-06", "text": "Thanks again for your help with the last order.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-07", "text": "We are currently experiencing higher than usual support volumes.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-08", "text": "Reply to this email if any of your contact details have changed.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-09", "text": "The team really enjoyed working with you on this.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-10", "text": "This email and any attachments are confidential and intended only for the named recipient.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-11", "text": "You are receiving this email because you signed up for updates from us.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-12", "text": "Please ignore the earlier message sent in error; this one has the correct details.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-13", "text": "As discussed during our call, the details are summarized below.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-14", "text": "Our customer service hours are Monday to Friday, 9 am to 6 pm.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-15", "text": "I'll be out of the office from Thursday to Monday with limited access to email.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-16", "text": "Please forward this to anyone on your team who should be included.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-17", "text": "Sorry for the slow reply, it has been a busy week.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-18", "text": "The meeting notes from Tuesday are in the shared folder.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-19", "text": "Great to hear from you after such a long time.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-20", "text": "Let me know by Friday whether the proposed time works for you.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-21", "text": "Our new mobile app is now available on iOS and Android.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-22", "text": "This is an automated message sent from an unmonitored mailbox.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-23", "text": "Weather permitting, the outdoor part of the event will go ahead as planned.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-24", "text": "Please do not reply to this automated message.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-25", "text": "We have updated our privacy policy to make it easier to read.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-26", "text": "Best wishes to you and your family for the holidays.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-27", "text": "The previous version of this message had a typo in the subject line.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-28", "text": "Remember to bring a photo ID to the appointment.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-29", "text": "The package was handed over to the courier this morning.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-30", "text": "Our records show that your profile was last updated in March.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-31", "text": "I've copied Maria, who is handling the logistics.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-32", "text": "I'm writing from my phone, so please excuse any typos.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-33", "text": "Looking forward to seeing everyone at the next meetup.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-34", "text": "Your feedback last month helped us improve the onboarding process.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-35", "text": "We appreciate your patience while we sort this out.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-36", "text": "You must complete the form before the end of the month to keep your account active.", "hard_negative": true}
+{"context_type": "email", "insert_id": "email-37", "text": "The building's main entrance will be under renovation next week.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-38", "text": "P.S. The photos from the team lunch turned out great.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-39", "text": "Our team has grown to twelve people since the beginning of the year.", "hard_negative": false}
+{"context_type": "email", "insert_id": "email-40", "text": "Kindly send the signed copy back to me at your earliest convenience.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-01", "text": "Note: all figures are rounded to the nearest whole number.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-02", "text": "Source: compiled from publicly available records.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-03", "text": "Blank cells indicate that no data was reported for that period.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-04", "text": "Please cite the original source when reusing this table.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-05", "text": "Rows are sorted alphabetically by the first column.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-06", "text": "Data last updated at the end of the reporting period.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-07", "text": "Values marked with an asterisk are provisional.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-08", "text": "Contact the data owner before publishing these figures.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-09", "text": "Table continues from the previous page.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-10", "text": "Totals may not add up exactly due to rounding.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-11", "text": "Abbreviations follow the conventions used in the original report.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-12", "text": "Refer to the notes below for definitions of each column.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-13", "text": "Figures exclude entries that were withdrawn before publication.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-14", "text": "Some names have been shortened to fit the column width.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-15", "text": "Percentages are calculated relative to the row total.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-16", "text": "Do not use the provisional rows for official reporting.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-17", "text": "This table was converted from a spreadsheet and may contain formatting artifacts.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-18", "text": "Entries with identical values share the same rank.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-19", "text": "The second column lists values as reported, without adjustment.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-20", "text": "Please report any errors in this table to the editorial team.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-21", "text": "Dashes indicate that the category did not apply.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-22", "text": "The list is not exhaustive and covers only the main entries.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-23", "text": "Duplicate records were removed during data cleaning.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-24", "text": "Ignore the empty rows at the bottom; they are left over from the template.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-25", "text": "Column headers follow the naming used by the original publisher.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-26", "text": "Historical entries are listed under their current names.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-27", "text": "Units are given in the header of each column where applicable.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-28", "text": "Check the latest edition before quoting any of these numbers.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-29", "text": "The table reflects the situation at the time of the last survey.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-30", "text": "Minor spelling corrections were made in the name column.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-31", "text": "Data for the most recent period is preliminary.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-32", "text": "Please read the footnotes before comparing rows from different years.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-33", "text": "Ties are listed in the order in which they were recorded.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-34", "text": "Each row corresponds to one entry in the original register.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-35", "text": "Information provided by the respective organizations.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-36", "text": "Send corrections to the maintainer of this list rather than editing it directly.", "hard_negative": true}
+{"context_type": "table", "insert_id": "table-37", "text": "Table prepared for an internal overview; layout simplified.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-38", "text": "Counts include both full-time and part-time entries where reported.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-39", "text": "Earlier editions of this table used a different grouping.", "hard_negative": false}
+{"context_type": "table", "insert_id": "table-40", "text": "You must obtain permission before redistributing this data in commercial products.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-01", "text": "# Works with Python 3.8 and later.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-02", "text": "# Tested on Ubuntu 22.04 with the default system packages.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-03", "text": "# This approach avoids loading the whole file into memory.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-04", "text": "# Remember to replace the placeholder path with your own directory before running.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-05", "text": "\"\"\"Return the parsed configuration as a dictionary.\"\"\"", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-06", "text": "# Same idea works for lists of tuples as well.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-07", "text": "// Equivalent version using a for loop for readability.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-08", "text": "# Make sure you install the dependency first: pip install requests", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-09", "text": "# Note: dictionaries keep insertion order since Python 3.7.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-10", "text": "# The timing difference is negligible for small inputs.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-11", "text": "\"\"\"Helper that converts timestamps to UTC before comparison.\"\"\"", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-12", "text": "# NOTE: ignore the deprecation warning on older versions, it is harmless.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-13", "text": "# Output on my machine is shown below.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-14", "text": "# Variable names shortened to keep the example compact.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-15", "text": "# This is the same as the accepted answer, just with type hints.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-16", "text": "# If you are on Windows, use the raw string version of the path instead.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-17", "text": "/* Example adapted from the official documentation. */", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-18", "text": "# Uses only the standard library, no extra dependencies.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-19", "text": "# Edge case: an empty input returns an empty list.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-20", "text": "# Please upvote the original answer if this helped you.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-21", "text": "\"\"\"Simple wrapper around the HTTP client with retries.\"\"\"", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-22", "text": "# Complexity is O(n log n) because of the sort.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-23", "text": "# Logging is set to DEBUG here only for the example.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-24", "text": "# TODO: replace YOUR_API_KEY with your own key from the dashboard.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-25", "text": "// Works in Node 18 and recent browsers.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-26", "text": "# The regex is case-insensitive because of the re.I flag.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-27", "text": "# I removed the error handling to keep the snippet short.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-28", "text": "// Don't forget to call close() when you are done with the connection.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-29", "text": "# Behaviour changed in pandas 2.0, see the release notes.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-30", "text": "\"\"\"Compute the moving average over a fixed window.\"\"\"", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-31", "text": "# The second argument is optional and defaults to None.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-32", "text": "# You must set the environment variable before importing the module.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-33", "text": "# This also handles nested directories.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-34", "text": "-- Same query rewritten with a JOIN instead of a subquery.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-35", "text": "# Alternative with a list comprehension:", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-36", "text": "# Run the tests again after upgrading to make sure nothing else broke.", "hard_negative": true}
+{"context_type": "code", "insert_id": "code-37", "text": "# Thread-safe as long as each worker has its own session.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-38", "text": "// The callback runs after the DOM has finished loading.", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-39", "text": "\"\"\"Load the model weights from disk and move them to the GPU if available.\"\"\"", "hard_negative": false}
+{"context_type": "code", "insert_id": "code-40", "text": "# See the comments under the question for a version that works with Python 2.", "hard_negative": true}

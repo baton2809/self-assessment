@@ -1,0 +1,62 @@
+[
+  {
+    "id": "wrap-01",
+    "container": "email",
+    "description": "question from a colleague, forwarded for the FAQ",
+    "template": "Hi Sam,\n\nThanks for running the onboarding session yesterday. One question from the Q&A that we did not get to:\n\n{phrase}\n\nCould you add an answer to the FAQ page when you have a moment?\n\nBest,\nPriya"
+  },
+  {
+    "id": "wrap-02",
+    "container": "email",
+    "description": "customer message in a support ticket notification",
+    "template": "Subject: New ticket #48213\n\nA customer submitted the following message through the contact form:\n\n{phrase}\n\nAssigned to: Tier 1 support\nStatus: open"
+  },
+  {
+    "id": "wrap-03",
+    "container": "email",
+    "description": "reader question in a newsletter",
+    "template": "This week's reader question\n\nEvery Friday we pick one question from our readers. This week it is: {phrase}\n\nOur editor answers it in the column below."
+  },
+  {
+    "id": "wrap-04",
+    "container": "document",
+    "description": "FAQ entry",
+    "template": "Frequently asked questions\n\nQ: {phrase}\nA: See section 4.2 of the user guide for a step-by-step answer."
+  },
+  {
+    "id": "wrap-05",
+    "container": "document",
+    "description": "meeting minutes, question from the floor",
+    "template": "Minutes of the March meeting, item 3 (open questions from the floor). A member asked: {phrase} The chair noted the question and will follow up at the next meeting."
+  },
+  {
+    "id": "wrap-06",
+    "container": "document",
+    "description": "workshop transcript excerpt",
+    "template": "Workshop transcript, excerpt.\nParticipant: {phrase}\nFacilitator: Good question. Let's come back to that after the break."
+  },
+  {
+    "id": "wrap-07",
+    "container": "table_cell",
+    "description": "question tracker row (markdown table)",
+    "template": "| ID | Submitted by | Question | Status |\n|---|---|---|---|\n| Q-207 | J. Moreno | {phrase} | Answered |"
+  },
+  {
+    "id": "wrap-08",
+    "container": "table_cell",
+    "description": "site search log row (markdown table)",
+    "template": "| Date | Search query | Results |\n|---|---|---|\n| 2024-05-12 | {phrase} | 14 |"
+  },
+  {
+    "id": "wrap-09",
+    "container": "note",
+    "description": "note to self",
+    "template": "Note to self: ask Dana about this tomorrow.\n{phrase}"
+  },
+  {
+    "id": "wrap-10",
+    "container": "note",
+    "description": "sticky note with a to-do list",
+    "template": "Sticky note on the fridge:\n- buy oat milk\n- prompt for Thursday's writing club: {phrase}\n- call the plumber"
+  }
+]
