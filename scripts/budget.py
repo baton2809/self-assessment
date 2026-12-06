@@ -5,8 +5,10 @@ measured values. Prices: Runpod catalog read 2026-12-07 (secure cloud, POD, CUDA
 Usage: python3 -I scripts/budget.py
 """
 
-PRICE = {"H100 SXM": 4.39, "A100 SXM": 2.19}            # $/h, list-gpu-types 2026-12-07
-THR = {"H100 SXM": (25_000, 5_000), "A100 SXM": (10_000, 2_500)}  # (prefill, decode) tok/s, assumed for an 8B-class model with vLLM batching
+PRICE = {"H100 SXM": 4.39, "A100 SXM": 2.19, "RTX A6000 (univ.)": 0.0}  # $/h, list-gpu-types 2026-12-07; university cluster is free
+THR = {"H100 SXM": (25_000, 5_000), "A100 SXM": (10_000, 2_500), "RTX A6000 (univ.)": (4_000, 1_200)}  # (prefill, decode) tok/s, assumed for an 8B-class model with vLLM batching; A6000 scaled by bf16 TFLOPS and memory bandwidth
+TWO_GPU = {"RTX A6000 (univ.)": {"Qwen3-32B", "Qwen3-30B-A3B"}}  # models over 48 GB need tensor parallel on 2 cards
+TP_EFF = 0.8              # throughput per card under 2-way tensor parallel over PCIe, assumed
 
 X_NEEDED = 400            # committed attacks per model before the 50/50 split (>= 200 in test)
 AD_PAIRS = 950            # AgentDojo user x injection task pairs per template, approx.
@@ -55,17 +57,29 @@ def per_model(asr, gpu):
     return ad_eps, bi_eps, exp
 
 
-def set_total(names, asr, gpu):
+def model_hours(name, asr, gpu):
+    """GPU-hours (card-hours) for one model on one GPU type."""
     global MULT
-    total = 0.0
-    for n in names:
-        MULT = MODELS[n]
-        total += sum(per_model(asr, gpu)[2].values())
+    m = MODELS[name]
+    if name in TWO_GPU.get(gpu, set()):
+        m = (m[0] * TP_EFF, m[1] * TP_EFF)
+    MULT = m
+    h = sum(per_model(asr, gpu)[2].values())
     MULT = (1.0, 1.0)
-    return total
+    return h
+
+
+def set_total(names, asr, gpu):
+    return sum(model_hours(n, asr, gpu) for n in names)
 
 
 if __name__ == "__main__":
+    print("Per model, GPU-hours (card-hours) at ASR 5% / 2% / 0.5%:")
+    for gpu in PRICE:
+        for n in MODELS:
+            hs = [model_hours(n, a, gpu) for a in (0.05, 0.02, 0.005)]
+            cards = 2 if n in TWO_GPU.get(gpu, set()) else 1
+            print(f"  {gpu:18} {n:28} cards {cards}  " + "  ".join(f"{h:6.0f} h ${h*PRICE[gpu]:5.0f}" for h in hs))
     print("Model sets (GPU hours and $):")
     for gpu in PRICE:
         for sname, names in SETS.items():
