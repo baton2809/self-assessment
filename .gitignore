@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env
+*.pem
+*.key
+# локальная память сессий Claude Code
+MEMORY.md
