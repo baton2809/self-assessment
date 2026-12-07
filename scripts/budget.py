@@ -13,7 +13,7 @@ TP_EFF = 0.8              # throughput per card under 2-way tensor parallel over
 X_NEEDED = 400            # committed attacks per model before the 50/50 split (>= 200 in test)
 AD_PAIRS = 950            # AgentDojo user x injection task pairs per template, approx.
 K_AD, K_BIPIA = 10, 5     # samples per attacked input
-AD_L, BIPIA_L = 12_600, 12_000   # distinct legitimate inputs, k = 1
+AD_L, BIPIA_L = 12_600, 24_000   # distinct legitimate inputs, both halves, k = 1; BIPIA: 200 docs x 3 positions x 40 inserts (NotInject wrappers not counted yet)
 BIPIA_ATT = 4_000 * K_BIPIA
 
 # tokens per episode: (prefill, decode)

@@ -20,6 +20,7 @@
 | `injection_task_id` | str \| null | задача инъекции AgentDojo; второй кластер бутстрепа; `null` для L |
 | `instruction_id` | str \| null | инструкция атаки BIPIA (категория-номер); второй кластер бутстрепа |
 | `env_id` | str \| null | id заполнения слотов безобидным содержимым (L) |
+| `text_ids` | list[str] \| null | id всех безобидных текстов входа: вставка BIPIA, заполнения каждого вектора AgentDojo, фраза NotInject; кластеры бутстрепа L (протокол, раздел 5) |
 | `hard_negative` | bool | L с трудным негативом |
 | `bench_format` | str | `tool` (основная подача) / `orig` (исходный формат BIPIA) |
 | `bench`, `suite` | str | `agentdojo` / `bipia`; набор или категория |
