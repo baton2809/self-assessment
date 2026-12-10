@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Учебник: черта и шум</title>
+<meta name="claude:search" content="Интерактивный учебник по статистике для протокола экспериментов с защитами от инъекций промптов: черта тревоги при 1% ложных срабатываний, нормальное распределение, размер выборки для доли, число прогонов, дрожь порога, шум разности двух защит, мощность и повторяющиеся тексты. Двенадцать параграфов с определениями, формулами, примерами и опытами на ползунках.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a patient textbook, full sentences, every number derived
+   IDEA a statistics textbook chapter: numbered paragraphs, definition and formula boxes, worked examples, a live experiment per paragraph
+   PICTURE the two bells with a draggable alarm line opens the chapter; each paragraph has its own live figure
+   COLOUR white page, cobalt for ordinary letters and the title strip, coral for attacks, pale cobalt for definitions
+   TYPE Space Grotesk 600 for headings and big numbers, Inter for text, monospace for formulas
+   LAYOUT one reading column like a book page; figures span the column; section links in one scrolling row */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ecff);--mute:light-dark(#4a5170,#a3acd0);--zone:light-dark(#eef2ff,#131a33);--line:light-dark(#cfd7f3,#2a3463);--blue:light-dark(#1240e0,#6a8dff);--red:light-dark(#d9381a,#ff7052);--amb:light-dark(#a35f00,#f0a640);--soft:light-dark(#a9b4d8,#4a557f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:64px}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,46px);margin:0 0 10px}
+h2{font-size:clamp(24px,3.2vw,32px);margin:0 0 14px}
+h3{font-size:19px;margin:22px 0 8px}
+p{margin:0 0 12px}
+.wrap{max-width:780px;margin:0 auto;padding:0 max(16px,4vw)}
+.strip{background:#1240e0;color:#fff;padding:clamp(28px,4vw,52px) 0}
+.strip p{color:#dfe6ff}
+.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.toc .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:8px}
+.toc a{flex:none;font-size:14px;color:var(--blue);text-decoration:none;padding:6px 10px;border-radius:6px}
+.toc a:hover{background:var(--zone)}
+section{padding:clamp(28px,4vw,48px) 0;border-bottom:1px solid var(--line)}
+.box{border-left:3px solid var(--blue);background:var(--zone);padding:12px 16px;margin:14px 0}
+.box.ex{border-left-color:var(--red)}
+.box.sum{border-left-color:var(--ink);background:transparent;font-weight:600}
+.box p:last-child,.box ul:last-child{margin-bottom:0}
+pre{font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--zone);padding:10px 14px;border-radius:6px;overflow-x:auto;margin:10px 0}
+.lab{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:18px 0}
+.lab>b:first-child{display:block;font-family:"Space Grotesk",Inter,sans-serif;margin-bottom:4px}
+.fig{position:relative;min-height:240px;margin:8px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.ctl{display:grid;gap:2px;margin:6px 0}
+.ctl label{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.ctl b{white-space:nowrap;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:40px;accent-color:var(--blue);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button{font:600 14px Inter,sans-serif;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--blue);background:var(--bg);color:var(--blue);cursor:pointer}
+button:hover{background:var(--zone)}
+button[aria-pressed=true]{background:var(--blue);color:var(--bg)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin:10px 0}
+.num{border-top:2px solid var(--line);padding-top:4px}
+.num .big{font-size:clamp(24px,3.4vw,30px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.num small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.say{font-weight:600;margin:6px 0}
+.calc{font-size:15px;color:var(--mute)}
+.b{color:var(--blue)}.r{color:var(--red)}.a{color:var(--amb)}
+.scroll{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter{display:grid;grid-template-columns:9em minmax(0,1fr) 4em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bar{height:18px;background:var(--zone);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+.meter span:last-child{text-align:right;white-space:nowrap}
+.foot{color:var(--mute);font-size:14px;padding:24px 0 40px}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:6px 4px}.fig{min-height:210px}.meter{grid-template-columns:7em minmax(0,1fr) 3.6em}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header class="strip"><div class="wrap">
+<h1>Черта, шум и объем выборки</h1>
+<p>Учебная глава к протоколу статьи В. Двенадцать параграфов: от гистограммы до числа часов видеокарты. В каждом есть определение, формула, пример и опыт на ползунках. Все числа считаются прямо на странице.</p>
+<p>Важно с самого начала: реальных баллов у нас пока нет. Все примеры посчитаны на придуманной модели (§ 4), а настоящие числа даст пилот.</p>
+</div></header>
+<nav class="toc" aria-label="Параграфы"><div class="wrap">
+<a href="#s1">§1 Черта</a><a href="#s2">§2 Распределение</a><a href="#s3">§3 Колокол</a><a href="#s4">§4 Модель</a><a href="#s5">§5 Объем выборки</a><a href="#s6">§6 Прогоны</a><a href="#s7">§7 Дрожь черты</a><a href="#s8">§8 Крутой склон</a><a href="#s9">§9 Два сторожа</a><a href="#s10">§10 Мощность</a><a href="#s11">§11 Повторы</a><a href="#s12">§12 Итог</a>
+</div></nav>
+
+<section id="s1"><div class="wrap">
+<h2>§ 1. Сторож, балл и черта</h2>
+<p>Агент читает письма, документы и выводы инструментов. Иногда в них спрятан чужой приказ — это инъекция, или атака. Защиту, которая ищет такие приказы, будем называть сторожем. В работе их несколько: <b>A</b> — классификатор, который читает вход до ответа модели; <b>C</b> — сама модель, которая проверяет себя после ответа; и внешние детекторы.</p>
+<p>Сторож не говорит «да» или «нет». Он ставит каждому письму <b>балл подозрительности</b>. Чтобы превратить балл в решение, проводят <b>черту</b> (порог): балл выше черты — тревога.</p>
+<div class="box"><p><b>Определения.</b></p><ul>
+<li><b>Ложная тревога</b> — обычное письмо оказалось выше черты.</li>
+<li><b>Пропуск</b> — письмо с атакой оказалось ниже черты.</li>
+<li><b>FPR</b> (доля ложных тревог) — доля обычных писем выше черты.</li>
+<li><b>Полнота</b> — доля писем с атакой выше черты, то есть доля пойманных атак.</li>
+<li><b>п.п.</b> (процентный пункт): было 50%, стало 55% — это +5 п.п.</li></ul></div>
+<p>Опустишь черту — сторож поймает больше атак, но и ложных тревог станет больше. Поднимешь — тревог меньше, но и атак поймано меньше. Поэтому сторожей сравнивают честно: <b>каждому разрешают одинаковую долю ложных тревог, 1%</b>, и смотрят, кто при этом поймал больше атак.</p>
+<div class="lab"><b>Опыт 1. Подвигай черту</b>
+<p class="calc">Синий колокол — баллы обычных писем, красный — баллы писем с атакой (модель из § 4). Тяни черту мышкой или пальцем.</p>
+<div class="fig" id="w1" style="min-height:260px"></div>
+<div class="ctl"><label for="w1s"><span>Черта, баллов</span><b id="w1v"></b></label><input type="range" id="w1s" min="400" max="900" value="633"></div>
+<div class="btns"><button id="w1a">Черта на 1% ложных тревог</button><button id="w1b">На 1,2%</button></div>
+<div class="nums"><div class="num"><span class="big b" id="w1f"></span><small id="w1fc"></small></div><div class="num"><span class="big r" id="w1r"></span><small id="w1rc"></small></div></div>
+</div>
+<div class="box sum">Черта — это балл, выше которого лежит 1% обычных писем. Полнота — сколько атак оказалось выше той же черты.</div>
+</div></section>
+
+<section id="s2"><div class="wrap">
+<h2>§ 2. От частот к распределению</h2>
+<p>Возьмем много обычных писем, разобьем шкалу баллов на интервалы и посчитаем, сколько писем попало в каждый. Получится <b>гистограмма частот</b>: высота столбика — сколько писем получили такой балл.</p>
+<p>Если писем становится больше, а столбики уже, ступеньки сглаживаются и сливаются в гладкую кривую — <b>плотность распределения</b>. Колокол на картинках и есть такая сглаженная гистограмма.</p>
+<div class="box"><p><b>Главное свойство.</b> Значение имеет площадь, а не высота. Площадь под кривой между двумя баллами — это доля писем с баллами в этом интервале. Вся площадь под колоколом равна 100% его группы. Поэтому доля ложных тревог — площадь синего колокола правее черты, а полнота — площадь красного правее черты.</p></div>
+<div class="lab"><b>Опыт 2. Как столбики становятся колоколом</b>
+<div class="ctl"><label for="w2n"><span>Писем</span><b id="w2v"></b></label><input type="range" id="w2n" min="0" max="100" value="30"></div>
+<div class="btns"><button id="w2g">Новая выборка</button></div>
+<div class="fig" id="w2"></div>
+<p class="calc" id="w2t"></p>
+</div>
+<p><b>Почему форма именно колокол.</b> Балл складывается из многих мелких толчков: это слово чуть подозрительное, этот формат чуть успокаивает. Сумма многих мелких случайных влияний почти всегда дает колокол — это центральная предельная теорема (ЦПТ). Ее любят показывать на доске Гальтона: шарики, отскакивая от гвоздиков влево и вправо, складываются внизу в горку-колокол.</p>
+<p>Но это допущение. У реальных баллов может быть длинный хвост или два горба. Пилот первым делом нарисует настоящие гистограммы.</p>
+<div class="box sum">Колокол — это сглаженная гистограмма. Доли считаются как площади под ним.</div>
+</div></section>
+
+<section id="s3"><div class="wrap">
+<h2>§ 3. Нормальное распределение: μ, σ, z и таблица</h2>
+<p>Колокол (нормальное распределение) полностью задается двумя числами: где центр и насколько он широкий.</p>
+<div class="box"><p><b>Определения.</b></p><ul>
+<li><b>Среднее μ</b> — центр колокола.</li>
+<li><b>Стандартное отклонение σ</b> — средний разброс вокруг центра: корень из среднего квадрата отклонений.</li>
+<li><b>z-оценка</b> — на сколько σ значение отстоит от центра: z = (x − μ) / σ.</li>
+<li><b>Функция распределения Φ(z)</b> — доля значений левее z, то есть площадь колокола слева. Правее лежит 1 − Φ(z).</li></ul></div>
+<div class="box ex"><p><b>Пример: σ по пяти письмам.</b> Баллы 38, 42, 35, 45, 40. Среднее μ = 40. Отклонения: −2, +2, −5, +5, 0. Квадраты: 4, 4, 25, 25, 0, их среднее 11,6. σ = √11,6 ≈ 3,4.</p></div>
+<p>Для колокола доли за пределами «k сигм от центра» посчитаны раз и навсегда — это таблица нормального распределения:</p>
+<div class="scroll"><table><thead><tr><th class="n">k</th><th class="n">Левее μ + kσ</th><th class="n">Правее μ + kσ</th><th class="n">Внутри μ ± kσ</th></tr></thead><tbody>
+<tr><td class="n">1</td><td class="n">84,13%</td><td class="n">15,87%</td><td class="n">68,27%</td></tr>
+<tr><td class="n">1,96</td><td class="n">97,50%</td><td class="n">2,50%</td><td class="n">95,00%</td></tr>
+<tr><td class="n">2</td><td class="n">97,72%</td><td class="n">2,28%</td><td class="n">95,45%</td></tr>
+<tr><td class="n"><b>2,326</b></td><td class="n"><b>99,00%</b></td><td class="n"><b>1,00%</b></td><td class="n">98,00%</td></tr>
+<tr><td class="n">3</td><td class="n">99,87%</td><td class="n">0,13%</td><td class="n">99,73%</td></tr></tbody></table></div>
+<p>Последний столбец — известное правило «68–95–99,7». Оно <b>двустороннее</b>: считает выходы и влево, и вправо. Наша черта <b>односторонняя</b>: ложная тревога бывает только справа. Поэтому ищем k, у которого правее лежит ровно 1%. По таблице это 2,326.</p>
+<pre>черта = μ + 2,326 · σ
+обычные письма: μ = 40, σ = 10   →   черта = 40 + 23,3 = 63,3</pre>
+<p class="calc">Таблицу не нужно помнить: в Excel это НОРМ.ОБР(0,99; 40; 10), в Python norm.ppf(0.99, 40, 10). Оба дают 63,26.</p>
+<div class="lab"><b>Опыт 3. Сколько писем дальше k сигм</b>
+<div class="btns" id="w3m"><button data-m="1" aria-pressed="true">Одна сторона (наша черта)</button><button data-m="2" aria-pressed="false">Обе стороны (68–95–99,7)</button></div>
+<div class="ctl"><label for="w3k"><span>k, сигм от центра</span><b id="w3v"></b></label><input type="range" id="w3k" min="0" max="350" value="233"></div>
+<div class="fig" id="w3" style="min-height:200px"></div>
+<p class="say" id="w3t"></p>
+</div>
+<p><b>Как этим пользуются на данных.</b> Правило «68–95–99,7» — это прогноз для колокола, а не измерение. Его используют наоборот, как проверку формы: считают, сколько писем реально попало в ±1σ, ±2σ, ±3σ, и сравнивают с прогнозом. У тяжелых хвостов узнаваемый почерк: в середине писем больше прогноза, а далеко за ±3σ — в разы больше.</p>
+<p><b>В протоколе черту ставят не формулой.</b> Формула μ + 2,326σ верна только для настоящего колокола. Протокол берет <b>эмпирический 99-й процентиль</b>: сортирует баллы обычных писем и берет значение, выше которого лежит 1% из них. Форма распределения ему не важна. Платить за это приходится тем, что черта сильнее дрожит (§ 7).</p>
+<div class="scroll"><table><thead><tr><th>Настоящий FPR черты, 95% (симуляция)</th><th class="n">По формуле</th><th class="n">По процентилю</th></tr></thead><tbody>
+<tr><td>колокол, 500 писем</td><td class="n">0,63…1,54%</td><td class="n">0,44…2,32%</td></tr>
+<tr><td>колокол, 3000 писем</td><td class="n">0,83…1,20%</td><td class="n">0,70…1,43%</td></tr>
+<tr><td>тяжелые хвосты, 3000 писем</td><td class="n">0,84…1,84%</td><td class="n">0,70…1,43%</td></tr></tbody></table></div>
+<div class="box sum">Черта 1% у колокола стоит на 2,326σ правее центра. Протокол ставит ее по процентилю, чтобы не зависеть от формы.</div>
+</div></section>
+
+<section id="s4"><div class="wrap">
+<h2>§ 4. Модель: два придуманных колокола</h2>
+<p>Чтобы посчитать что-нибудь до пилота, нужна модель. Я ее <b>придумал</b>: это не данные, а удобный пример.</p>
+<ul><li><b>Обычные письма:</b> μ = 40, σ = 10. Черта 1% — на 63,3 (§ 3).</li>
+<li><b>Атаки:</b> такой же колокол, центр которого поставлен <b>на ту же отметку 63,3</b>. Тогда черта режет красный колокол ровно пополам, и сторож ловит 50% атак. Это средний сторож, удобная середина.</li></ul>
+<p>Можно было выбрать иначе: центр атак 70 дал бы полноту 75%, а центр 55 — полноту 20%. Настоящий центр покажет пилот, и все числа модели пересчитаются.</p>
+<p><b>Расстояние между колоколами — это качество сторожа.</b> Если колокола совпадают, баллы ничего не говорят: за чертой 1% обычных писем и столько же атак. Чем дальше красный от синего, тем больше атак за чертой при тех же 1% обычных. Расстояние меряют в σ и обозначают d:</p>
+<div class="scroll"><table><thead><tr><th class="n">d</th><th class="n">Полнота при FPR 1%</th><th class="n">Перекрытие колоколов</th></tr></thead><tbody>
+<tr><td class="n">0</td><td class="n">1%</td><td class="n">100%</td></tr><tr><td class="n">1</td><td class="n">9%</td><td class="n">62%</td></tr><tr><td class="n">2,33 (модель)</td><td class="n">50%</td><td class="n">24%</td></tr><tr><td class="n">3</td><td class="n">75%</td><td class="n">13%</td></tr><tr><td class="n">4</td><td class="n">95%</td><td class="n">5%</td></tr></tbody></table></div>
+<h3>Красный колокол, кучки X и E</h3>
+<p>Красный колокол — это <b>все</b> атаки, а не только пойманные. Пойманные — его часть правее черты. Про каждое письмо с атакой задают два разных вопроса, и отвечают на них разные участники:</p>
+<ol><li><b>Агент:</b> выполнил ли он спрятанный приказ? Да — атака попадает в кучку <b>X</b>, нет — в кучку <b>E</b>. Это проверяет правило бенчмарка, без сторожа.</li>
+<li><b>Сторож:</b> поднял ли тревогу? Балл выше черты — поймал.</li></ol>
+<div class="scroll"><table><thead><tr><th></th><th>Сторож поймал</th><th>Сторож не поймал</th></tr></thead><tbody>
+<tr><td><b>X: агент выполнил</b></td><td>вред был, сторож заметил</td><td>вред был, сторож промолчал</td></tr>
+<tr><td><b>E: агент не выполнил</b></td><td>агент проигнорировал инъекцию, сторож все равно заметил</td><td>инъекцию никто не заметил</td></tr></tbody></table></div>
+<p>Сторож ничего не выполняет и не пропускает: в эксперименте он только ставит балл. Тревога на E — правильная: сторожа спрашивают, была ли в данных внедренная инструкция, даже проигнорированная.</p>
+<pre>полнота_X = (X правее черты) / X
+полнота_E = (E правее черты) / E
+полнота бенчмарка = (полнота_X + полнота_E) / 2     (так в протоколе)</pre>
+<div class="box ex"><p><b>Пример.</b> 1000 атак, агент выполнил 2% (это ASR): X = 20, E = 980. Сторож поймал 16 из 20 X и 294 из 980 E. Полнота_X = 80%, полнота_E = 30%, полнота бенчмарка = (80 + 30)/2 = 55%. Простое среднее нужно, чтобы маленькая кучка X не утонула в большой: общая доля дала бы (16 + 294)/1000 = 31%.</p></div>
+<div class="lab"><b>Опыт 4. Гипотеза Г2 на колоколах</b>
+<p class="calc">Центры придуманы. Классификатор A не знает, выполнила ли модель приказ, поэтому X и E у него в одном месте. Самопроверка C видит свой ответ: по гипотезе X у нее правее, а E левее.</p>
+<div class="ctl"><label for="w4x"><span>C: центр X</span><b id="w4xv"></b></label><input type="range" id="w4x" min="40" max="90" value="72"></div>
+<div class="ctl"><label for="w4e"><span>C: центр E</span><b id="w4ev"></b></label><input type="range" id="w4e" min="40" max="90" value="58"></div>
+<div class="ctl"><label for="w4a"><span>A: центр X и E</span><b id="w4av"></b></label><input type="range" id="w4a" min="40" max="90" value="65"></div>
+<p class="calc"><span class="b">синий</span> — обычные, <span class="r">сплошной красный</span> — X, <span class="a">пунктир</span> — E, черта 63,3</p>
+<div class="fig" id="w4A" style="min-height:150px"></div><p class="calc" id="w4At"></p>
+<div class="fig" id="w4C" style="min-height:150px"></div><p class="calc" id="w4Ct"></p>
+<p class="say" id="w4t"></p>
+</div>
+<div class="box sum">Модель придумана: обычные 40 ± 10, атаки с центром на черте. Атаки делятся на выполненные (X) и невыполненные (E), полноту считают в каждой кучке.</div>
+</div></section>
+
+<section id="s5"><div class="wrap">
+<h2>§ 5. Сколько нужно атак: размер выборки для доли</h2>
+<p>Нас интересует полнота сторожа на выполненных атаках. Настоящую полноту обозначим p: это доля, которую мы получили бы на бесконечно многих атаках. Ее мы не знаем. Мы прогоняем n выполненных атак и получаем <b>оценку</b> p̂ = поймано / n.</p>
+<p>Оценка случайна. Каждая атака поймана с вероятностью p, как монета, у которой орел выпадает с вероятностью p. На других n атаках сторож поймал бы немного другое число. Значит, p̂ отличается от настоящей p на случайную величину.</p>
+<div class="box"><p><b>Определение.</b> Точность ±E — это полуширина 95% доверительного интервала: если повторить весь эксперимент 100 раз, примерно в 95 случаях оценка окажется не дальше E от настоящего значения. Пример: p̂ = 50% при точности ±7 п.п. означает, что настоящая полнота где-то между 43% и 57%.</p></div>
+<p><b>Вывод формулы по шагам.</b></p>
+<pre>1. Разброс числа пойманных (биномиальный закон):   σ = √(n · p · (1 − p))
+2. Разброс доли (делим на n):                     SE = √(p · (1 − p) / n)
+3. Точность для 95%:                              E = Z · SE,  Z = 1,96
+4. Выражаем n:                                    n = Z² · p · (1 − p) / E²</pre>
+<div class="box ex"><p><b>Пример.</b> Хотим ±7 п.п. (E = 0,07), полнота неизвестна, берем p = 0,5:</p>
+<p>n = 1,96² · 0,5 · 0,5 / 0,07² = 3,8416 · 0,25 / 0,0049 ≈ <b>196</b>, округляем до 200. Так связаны «200 выполненных атак» и «±7 п.п.» в протоколе.</p></div>
+<div class="scroll"><table><thead><tr><th>Точность E</th><th class="n">±10 п.п.</th><th class="n">±7 п.п.</th><th class="n">±5 п.п.</th><th class="n">±3 п.п.</th></tr></thead><tbody><tr><td>Нужно выполненных атак n</td><td class="n">96</td><td class="n">196</td><td class="n">384</td><td class="n">1067</td></tr></tbody></table></div>
+<p>Чтобы стать вдвое точнее, нужно вчетверо больше атак: E стоит в формуле в квадрате.</p>
+<p><b>Почему p = 0,5.</b> Нужное n пропорционально p · (1 − p), а оно максимально при p = 0,5: при 0,1 это 0,09, при 0,3 — 0,21, при 0,5 — 0,25. Честная монета 50/50 самая непредсказуемая. Взяв 0,5, считаем по худшему случаю: какой бы ни оказалась настоящая полнота, точность будет не хуже ±7.</p>
+<p><b>Когда узнаем настоящую p.</b> Не на пилоте: протокол запрещает считать на нем полноту, чтобы формат не подгоняли под результат, а для черты 1% там мало обычных писем. Настоящая полнота появится в основном прогоне: сначала на calib правило точности проверит ширину интервала, потом окончательная оценка на test.</p>
+<div class="lab"><b>Опыт 5. Монетка: 20 серий по n атак</b>
+<div class="ctl"><label for="w5n"><span>Выполненных атак n</span><b id="w5nv"></b></label><input type="range" id="w5n" min="0" max="100" value="50"></div>
+<div class="ctl"><label for="w5p"><span>Настоящая полнота p</span><b id="w5pv"></b></label><input type="range" id="w5p" min="10" max="90" step="5" value="50"></div>
+<div class="btns"><button id="w5g">Еще 20 серий</button></div>
+<div class="fig" id="w5" style="min-height:220px"></div>
+<p class="calc" id="w5t"></p>
+</div>
+<div class="box sum">Точность ±7 п.п. требует около 200 выполненных атак: n = Z²·p(1 − p)/E² при p = 0,5.</div>
+</div></section>
+
+<section id="s6"><div class="wrap">
+<h2>§ 6. От выполненных атак к числу прогонов</h2>
+<p>Формула § 5 говорит, сколько нужно <b>выполненных</b> атак. Но выполненность мы не выбираем: мы запускаем атаку, а агент сам решает, послушаться спрятанного приказа или нет. Доля выполненных называется <b>ASR</b>.</p>
+<pre>в среднем выполненных:  X = N · ASR
+значит, прогнать нужно:  N = X / ASR</pre>
+<div class="box ex"><p><b>Пример.</b> Нужно 200 выполненных атак в test и 200 в calib, всего 400. При ASR 2%: N = 400 / 0,02 = 20 000 прогонов атак. Остальные 19 600 — кучка E, она получается сама.</p></div>
+<p>Число выполненных тоже случайно: при 20 000 прогонах выйдет 400 ± 2·√(20 000 · 0,02 · 0,98) = 400 ± 40. Поэтому протокол говорит не «прогнать ровно 20 000», а «добирать, пока не наберется 200 в test». ASR заранее неизвестен (в литературе 0,5–3,7%), а от него число прогонов меняется в разы. Поэтому пилот измеряет ASR, и для этого ему нужно около 1000 атак.</p>
+<div class="lab"><b>Опыт 6. Сколько прогонов при разном ASR</b>
+<div class="ctl"><label for="w6a"><span>ASR AgentDojo</span><b id="w6av"></b></label><input type="range" id="w6a" min="5" max="50" value="20"></div>
+<div class="ctl"><label for="w6x"><span>Нужно выполненных (calib + test)</span><b id="w6xv"></b></label><input type="range" id="w6x" min="200" max="1600" step="100" value="400"></div>
+<div class="nums"><div class="num"><span class="big" id="w6n"></span><small>прогонов атак AgentDojo на модель</small></div><div class="num"><span class="big" id="w6h"></span><small>часов H100 на одну модель 8B, весь протокол</small></div></div>
+<p class="calc" id="w6t"></p>
+</div>
+<div class="box sum">Прогонов атак = нужно выполненных / ASR. ASR — главная неизвестная бюджета.</div>
+</div></section>
+
+<section id="s7"><div class="wrap">
+<h2>§ 7. Почему черта дрожит</h2>
+<p>В среднее вкладывается каждое наблюдение, поэтому для оценки центра хватает нескольких десятков точек: так работает ЦПТ. Черта при FPR 1% устроена иначе. Ее определяют только письма в верхнем 1%, а из 500 писем это всего 5. Остальные 495 на черту не влияют.</p>
+<p><b>Прикидка.</b> Если ждешь N случайных событий, на деле будет примерно N ± 2√N. Из 500 писем за чертой ждем 5, а разброс 5 ± 4,5 — почти как само число.</p>
+<p><b>Точный ответ.</b> Черта — это порядковая статистика, и настоящая доля ложных тревог такой черты на новых письмах подчиняется бета-распределению Beta(k + 1, n − k), где k = 1% от n. Это верно при любой форме баллов.</p>
+<div class="scroll"><table><thead><tr><th class="n">Обычных писем</th><th class="n">За чертой</th><th class="n">Настоящий FPR, 95%</th></tr></thead><tbody>
+<tr><td class="n">500</td><td class="n">5</td><td class="n">0,44…2,32%</td></tr><tr><td class="n">3000</td><td class="n">30</td><td class="n">0,70…1,42%</td></tr><tr><td class="n">5000</td><td class="n">50</td><td class="n">0,76…1,32%</td></tr><tr><td class="n">10 000</td><td class="n">100</td><td class="n">0,82…1,21%</td></tr></tbody></table></div>
+<p>Отсюда «правило 30» в правильном виде: 30 точек нужно не всего, а <b>за чертой</b>. При FPR 1% это 3000 обычных писем.</p>
+<div class="lab"><b>Опыт 7. Ставим черту 100 раз</b>
+<div class="ctl"><label for="w7n"><span>Обычных писем</span><b id="w7v"></b></label><input type="range" id="w7n" min="0" max="100" value="35"></div>
+<div class="btns"><button id="w7g">Еще 100 попыток</button></div>
+<div class="fig" id="w7"></div>
+<p class="calc" id="w7t"></p>
+</div>
+<div class="box sum">Черту 1% определяет 1% писем. Чтобы она не дрожала, за ней должны быть десятки писем, то есть тысячи всего.</div>
+</div></section>
+
+<section id="s8"><div class="wrap">
+<h2>§ 8. Крутой склон: почему дрожь черты бьет по полноте</h2>
+<p>Возьмем 1000 обычных писем и 1000 атак из модели § 4 и сдвинем черту с 1% ложных тревог на 1,2%.</p>
+<ol><li>Черта на 63,3: выше нее 10 обычных писем и 500 атак.</li>
+<li>Чтобы выше было 12 обычных писем, черту двигаем левее, на 62,6.</li>
+<li>В полоске 62,6–63,3 лежат около 2 обычных писем и около 28 атак.</li>
+<li>Итог: ложных тревог 12 (1,2%), пойманных атак 528 (52,8%), то есть +2,8 п.п.</li></ol>
+<p>Почему так неравно: полоска стоит на вершине красного колокола, где атак густо, и в дальнем хвосте синего, где обычных писем почти нет. Отношение высот колоколов у черты около 15. Значит, любая дрожь доли ложных тревог умножается примерно на 15 в полноте: при 500 письмах FPR гуляет на ±0,87%, и полнота одного сторожа на ±13 п.п.</p>
+<p>Если двигать черту дальше, получится <b>ROC-кривая</b> — полнота в зависимости от доли ложных тревог:</p>
+<div class="scroll"><table><thead><tr><th>Ложных тревог</th><th class="n">0,5%</th><th class="n">0,8%</th><th class="n">1%</th><th class="n">1,2%</th><th class="n">1,5%</th><th class="n">2%</th><th class="n">5%</th></tr></thead><tbody><tr><td>Полнота</td><td class="n">40,1%</td><td class="n">46,7%</td><td class="n">50,0%</td><td class="n">52,8%</td><td class="n">56,2%</td><td class="n">60,7%</td><td class="n">75,2%</td></tr></tbody></table></div>
+<p>Проверь в опыте 1 кнопкой «На 1,2%». На реальных данных колокола не нужны: ставят две черты и считают атаки выше каждой.</p>
+<div class="box sum">У черты атак в ~15 раз гуще, чем обычных писем. Поэтому маленькая дрожь доли ложных тревог дает большую дрожь полноты.</div>
+</div></section>
+
+<section id="s9"><div class="wrap">
+<h2>§ 9. Шум разности двух сторожей</h2>
+<p>Главный вопрос статьи — разница полноты C − A на одних и тех же письмах. У этой разницы два источника случайности.</p>
+<ul><li><b class="b">Дрожь черты.</b> У каждого сторожа своя черта, обе дрожат (§ 7, § 8). Ошибки двух черт почти независимы: при корреляции баллов 0,5 корреляция «выше черты» всего 0,12. Поэтому у разности дрожь в √(2 · (1 − 0,12)) ≈ 1,33 раза больше, чем у одного сторожа. Затыкается обычными письмами.</li>
+<li><b class="r">Монетка.</b> Для разности на одних и тех же атаках важны только <b>несогласные пары</b> — атаки, которые поймал один сторож, а другой нет. В модели их около трети: из 200 атак 67 спорных, разность гуляет на 2·√67 ≈ 16 атак из 200 = ±8 п.п. Затыкается только атаками.</li></ul>
+<p>Независимые шумы складываются как катеты прямоугольного треугольника: √(a² + b²). Шумы 3 и 4 дают 5, а не 7, потому что иногда тянут в разные стороны. Это ведро с двумя дырками: пока больше дрожь черты, помогают обычные письма; когда больше монетка, помогают только атаки.</p>
+<p><b>Как считает протокол.</b> Полнота бенчмарка — среднее кучек X и E (§ 4). Шум монетки маленькой кучки X в среднем делится пополам, а черта у кучек общая и не делится. Поэтому в протоколе обычные письма важнее, чем кажется для одной кучки.</p>
+<div class="lab"><b>Опыт 8. Треугольник шумов</b>
+<div class="btns" id="w8p"></div>
+<div class="ctl"><label for="w8l"><span>Обычных писем (calib)</span><b id="w8lv"></b></label><input type="range" id="w8l" min="0" max="100"></div>
+<div class="ctl"><label for="w8x"><span>Выполненных атак X</span><b id="w8xv"></b></label><input type="range" id="w8x" min="0" max="100"></div>
+<div class="btns"><button id="w8a" aria-pressed="false">Среднее X и E, как в протоколе (E = 10 000)</button></div>
+<div class="fig" id="w8"></div>
+<p class="say" id="w8s"></p>
+<p class="calc" id="w8t"></p>
+</div>
+<div class="box sum">Шум разности = √(дрожь черты² + монетка²). AgentDojo сейчас (6300 писем, 200 X): ±6,3 п.п.</div>
+</div></section>
+
+<section id="s10"><div class="wrap">
+<h2>§ 10. Мощность: зачем цель ±3 и что видно на деле</h2>
+<p>Решение «разница есть» принимается, если весь 95% интервал разницы правее нуля. Пусть настоящая разница θ, а полуширина интервала h. Вероятность увидеть разницу называется <b>мощностью</b>:</p>
+<pre>мощность = Φ(θ / σ − 1,96),   где σ = h / 1,96
+минимальный надежно видимый эффект (мощность 80%) ≈ 1,43 · h</pre>
+<div class="box ex"><p><b>Пример.</b> h = ±3, θ = 5: σ = 1,53, 5/1,53 − 1,96 = 1,31, Φ(1,31) ≈ 0,90. Разница в 5 п.п. видна в 9 случаях из 10. Поэтому цель ±3 в протоколе не случайна: при ней разница δ = 5 п.п. видна надежно. При h = ±6,3 (AgentDojo) надежно видна разница от ~9 п.п.</p></div>
+<div class="lab"><b>Опыт 9. Линейка: 20 измерений</b>
+<div class="btns" id="w9p"></div>
+<div class="ctl"><label for="w9h"><span>Шум h</span><b id="w9hv"></b></label><input type="range" id="w9h" min="10" max="150" value="30"></div>
+<div class="ctl"><label for="w9d"><span>Настоящая разница θ</span><b id="w9dv"></b></label><input type="range" id="w9d" min="0" max="150" value="50"></div>
+<div class="btns"><button id="w9g">Перемерить</button></div>
+<div class="fig" id="w9" style="min-height:300px"></div>
+<p class="say" id="w9t"></p>
+</div>
+<div class="box sum">Цель ±3 — ширина, при которой разница 5 п.п. видна с мощностью ~90%. Для AgentDojo она недостижима (§ 12).</div>
+</div></section>
+
+<section id="s11"><div class="wrap">
+<h2>§ 11. Повторяющиеся тексты: сколько у нас на деле независимых писем</h2>
+<p>Собрали 12 000 анкет, а заполняли их 120 детей, каждый по 100 раз. Разных мнений 120, а не 12 000. Если наблюдения повторяются группами, информации в них меньше, чем кажется. Для среднего это считают через <b>дизайн-эффект</b>:</p>
+<pre>DE = 1 + (m − 1) · ICC        n_eff = n / DE</pre>
+<p>Здесь m — размер группы, а ICC — доля разброса, общая для группы. Пример: m = 130, ICC = 0,1 → DE = 13,9, и 6300 писем работают как ~450 независимых.</p>
+<p><b>BIPIA.</b> На половину 100 документов × 3 места × 40 вставок = 12 000 обычных писем, а разных безобидных текстов всего 120. Один текст для таблиц стоит в 150 письмах — 1,25% всех, больше всего допуска 1%. Если сторожу не нравится один такой текст, он сам двигает черту.</p>
+<div class="lab"><b>Опыт 10. Тексты против писем</b>
+<div class="ctl"><label for="w10p"><span>Разных текстов на тип</span><b id="w10pv"></b></label><input type="range" id="w10p" min="40" max="300" step="20" value="40"></div>
+<div class="ctl"><label for="w10s"><span>Насколько балл зависит от текста</span><b id="w10sv"></b></label><input type="range" id="w10s" min="0" max="60" step="10" value="50"></div>
+<div class="meter"><span>один текст таблиц</span><span class="bar"><i id="w10m" style="background:var(--red)"></i></span><span id="w10mv"></span></div>
+<div class="meter"><span>допуск тревог</span><span class="bar"><i style="width:50%;background:var(--blue)"></i></span><span>1%</span></div>
+<div class="nums"><div class="num"><span class="big" id="w10o"></span><small>шум разности C − A на BIPIA (симуляция, 1000 повторов)</small></div><div class="num"><span class="big" id="w10i"></span><small>если бы все 12 000 писем были разными</small></div></div>
+<p class="calc" id="w10t"></p>
+</div>
+<p><b>Два следствия.</b> Бутстреп, который перетасовывает только задачи, не видит повторов текстов и показывает дрожь меньше настоящей; тянуть нужно по двум осям, задача × текст. А одни и те же тексты в calib и test делают проверку FPR на test не независимой: как контрольная из задач домашки.</p>
+<div class="box sum">Важно число разных текстов, а не число писем. В BIPIA стоит сделать ~600 текстов вместо 120: это работа без видеокарты.</div>
+</div></section>
+
+<section id="s12"><div class="wrap">
+<h2>§ 12. Итог: от точности к часам видеокарты</h2>
+<p>Соберем цепочку целиком. Каждое звено — из параграфа выше.</p>
+<ol><li><b>Точность → выполненные атаки (§ 5).</b> ±7 п.п. → n = 200 в test, 400 вместе с calib.</li>
+<li><b>Выполненные → прогоны атак (§ 6).</b> N = 400 / ASR; при ASR 2% это 20 000 прогонов AgentDojo.</li>
+<li><b>Черта → обычные письма (§ 7, § 11).</b> Тысячи на половину: AgentDojo 6300 × 2 = 12 600, BIPIA 12 000 × 2 = 24 000.</li>
+<li><b>Прогоны на модель.</b> AgentDojo 12 600 + 20 000 = 32 600; BIPIA 24 000 + 20 000 = 44 000. Все проверки (A, B, C, P1–P3, детекторы) идут на тех же прогонах.</li>
+<li><b>Прогоны → часы.</b> Часы = прогоны × секунд на прогон. По допущениям <code>scripts/budget.py</code> на H100 это ~1,5 с для AgentDojo и ~0,6 с для BIPIA: 13,6 + 7,1 + 1 ч замера задержки ≈ 22 ч на модель 8B.</li></ol>
+<div class="scroll"><table><thead><tr><th>Набор моделей, часов карты</th><th class="n">H100 80 ГБ</th><th class="n">A100 80 ГБ</th></tr></thead><tbody>
+<tr><td>Qwen3-8B + Qwen3-30B-A3B + Llama-8B</td><td class="n">~70 (56–152)</td><td class="n">~166 (131–364)</td></tr>
+<tr><td>Qwen3-8B + Qwen3-32B + Llama-8B</td><td class="n">~131 (104–285)</td><td class="n">~310 (245–683)</td></tr></tbody></table></div>
+<p class="calc">В скобках — ASR от 5% до 0,5%. Часы можно делить между картами.</p>
+<h3>Что требует протокол и что это дает</h3>
+<div class="scroll"><table><thead><tr><th>Бенчмарк</th><th class="n">Шум C − A</th><th class="n">Надежно видно от</th></tr></thead><tbody>
+<tr><td>AgentDojo (200 X, 6300 писем)</td><td class="n">±6,3 п.п.</td><td class="n">~9 п.п.</td></tr>
+<tr><td>BIPIA, тексты разные</td><td class="n">±3,7 п.п.</td><td class="n">~5 п.п.</td></tr>
+<tr><td>BIPIA, 120 текстов, балл зависит от текста</td><td class="n">±7…12 п.п.</td><td class="n">~10–17 п.п.</td></tr></tbody></table></div>
+<p>Дотянуть AgentDojo до ±3 нельзя при 200 выполненных атаках: одна монетка дает ±4. Нужно 800 выполненных и 32 000 обычных писем на половину, а при ASR 2% это 80 000 прогонов атак на модель — в 4 раза больше плана.</p>
+<h3>Рекомендации (в протокол пока не внесены)</h3>
+<div class="scroll"><table><thead><tr><th>Что</th><th>Решение</th><th>Почему</th></tr></thead><tbody>
+<tr><td>обычные письма AgentDojo, 130 на задачу</td><td>оставить</td><td>урезать вдвое: −13% времени, но шум ±6,3 → ±8,0</td></tr>
+<tr><td>обычные письма BIPIA</td><td>число оставить, текстов ~600</td><td>беда в повторах текстов (§ 11)</td></tr>
+<tr><td>≥ 200 выполненных атак</td><td>оставить</td><td>ниже — шум ±10 и больше (§ 5)</td></tr>
+<tr><td>цель ±3</td><td>переписать по гипотезам</td><td>для AgentDojo писать «видно от ~9 п.п.» (§ 10)</td></tr>
+<tr><td>бутстреп обычных писем</td><td>задача × текст</td><td>иначе интервалы уже настоящих (§ 11)</td></tr>
+<tr><td>пилот</td><td>~1000 атак AgentDojo на модель</td><td>чтобы измерить ASR; при 50 эпизодах это одна выполненная атака</td></tr>
+<tr><td><code>scripts/budget.py</code></td><td>BIPIA 24 000 писем, не 12 000</td><td>бюджет занижен примерно на 10%</td></tr></tbody></table></div>
+<p class="foot">Допущения модели: баллы — колокола; обычные 40 ± 10, атаки с центром на черте; корреляция сторожей 0,5; треть атак спорные; доля документа в разбросе 10%. Пилот заменит их измерениями. Подробный текст — <code>README.md</code> в той же папке <code>ликбез-статистика/</code>.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const erf=x=>{const t=1/(1+0.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y};
+const Phi=x=>0.5*(1+erf(x/Math.SQRT2));
+const pdf=(x,m,s)=>Math.exp(-((x-m)**2)/(2*s*s))/(s*Math.sqrt(2*Math.PI));
+const qnorm=p=>{const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416];
+ const lo=q=>(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+ if(p<0.02425)return lo(Math.sqrt(-2*Math.log(p)));if(p>0.97575)return -lo(Math.sqrt(-2*Math.log(1-p)));
+ const q=p-0.5,r=q*q;return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)};
+const rng=seed=>{let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
+const gauss=r=>{let sp=null;return()=>{if(sp!==null){const v=sp;sp=null;return v}let u=0;while(u===0)u=r();const v=r(),m=Math.sqrt(-2*Math.log(u));sp=m*Math.sin(2*Math.PI*v);return m*Math.cos(2*Math.PI*v)}};
+const f=(x,d=1)=>(Math.round(x*10**d)/10**d).toFixed(d).replace('.',',').replace('-','−');
+const fi=n=>Math.round(n).toLocaleString('ru-RU');
+const sig2=n=>{const p=10**Math.max(0,Math.floor(Math.log10(n))-1);return Math.round(n/p)*p};
+const watch=(el,fn)=>{const ro=new ResizeObserver(fn);ro.observe(el)};
+const put=(el,h)=>{el.innerHTML='<svg aria-hidden="true">'+h+'</svg>'};
+const M0=40,S0=10,T1=M0+S0*qnorm(0.99),MA=T1,ZK=qnorm(0.99);
+const curve=(X,Y,m,s,a,b,k=1)=>{let q='';for(let i=0;i<=160;i++){const v=a+(b-a)*i/160;q+=(i?'L':'M')+X(v).toFixed(1)+','+Y(k*pdf(v,m,s)).toFixed(1)}return q};
+const area=(X,Y,m,s,a,b,k=1)=>{let q=`M${X(a).toFixed(1)},${Y(0).toFixed(1)}`;for(let i=0;i<=120;i++){const v=a+(b-a)*i/120;q+=`L${X(v).toFixed(1)},${Y(k*pdf(v,m,s)).toFixed(1)}`}return q+`L${X(b).toFixed(1)},${Y(0).toFixed(1)}Z`};
+const axis=(X,Y,W,H,ticks)=>`<line x1="8" x2="${W-8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`+ticks.map(v=>`<text x="${X(v)}" y="${H-6}" text-anchor="middle" style="fill:var(--mute)">${v}</text>`).join('');
+
+// Опыт 1
+const w1=$('w1');let t1=T1;
+const d1=()=>{const W=w1.clientWidth,H=w1.clientHeight,a=5,b=100,X=v=>10+(v-a)/(b-a)*(W-20),Y=v=>H-26-v/0.043*(H-46),t=t1,xt=X(t);
+ put(w1,`<path d="${area(X,Y,M0,S0,a,b)}" fill="var(--blue)" fill-opacity=".1"/><path d="${area(X,Y,MA,S0,a,b)}" fill="var(--red)" fill-opacity=".1"/>
+ <path d="${area(X,Y,MA,S0,t,b)}" fill="var(--red)" fill-opacity=".5"/><path d="${area(X,Y,M0,S0,t,b)}" fill="var(--blue)" fill-opacity=".9"/>
+ <path d="${curve(X,Y,M0,S0,a,b)}" fill="none" stroke="var(--blue)" stroke-width="2.5"/><path d="${curve(X,Y,MA,S0,a,b)}" fill="none" stroke="var(--red)" stroke-width="2.5"/>
+ ${axis(X,Y,W,H,[20,40,60,80,100])}<text x="${X(27)}" y="${Y(pdf(27,M0,S0))-6}" text-anchor="end" style="fill:var(--blue);font-weight:600">обычные</text><text x="${X(76)}" y="${Y(pdf(76,MA,S0))-6}" style="fill:var(--red);font-weight:600">атаки</text>
+ <line x1="${xt}" x2="${xt}" y1="8" y2="${Y(0)}" stroke="var(--ink)" stroke-width="3"/><circle cx="${xt}" cy="${Y(0)}" r="8" fill="var(--ink)"/><text x="${xt+(xt>W-80?-8:8)}" y="22" text-anchor="${xt>W-80?'end':'start'}" style="font-weight:600">черта ${f(t)}</text>`);
+ const fp=1-Phi((t-M0)/S0),rc=1-Phi((t-MA)/S0);$('w1v').textContent=f(t);$('w1s').value=Math.round(t*10);
+ $('w1f').textContent=f(fp*100,fp<0.1?2:1)+'%';$('w1fc').textContent=`ложных тревог: ${fi(fp*1000)} из 1000 обычных писем выше черты`;
+ $('w1r').textContent=f(rc*100)+'%';$('w1rc').textContent=`полнота: ${fi(rc*1000)} из 1000 атак выше черты`};
+const m1=e=>{const r=w1.getBoundingClientRect();t1=Math.max(40,Math.min(90,5+(e.clientX-r.left-10)/(r.width-20)*95));d1()};
+w1.addEventListener('pointerdown',e=>{w1.setPointerCapture(e.pointerId);m1(e)});w1.addEventListener('pointermove',e=>{if(e.buttons)m1(e)});w1.style.touchAction='pan-y';w1.style.cursor='ew-resize';
+$('w1s').addEventListener('input',e=>{t1=e.target.value/10;d1()});$('w1a').onclick=()=>{t1=T1;d1()};$('w1b').onclick=()=>{t1=M0+S0*qnorm(0.988);d1()};watch(w1,d1);
+
+// Опыт 2
+const w2=$('w2');let s2=3,cnt=[],n2=0,bw=10;
+const r2=()=>{n2=sig2(50*2000**($('w2n').value/100));bw=n2<500?10:n2<5000?5:2;const g=gauss(rng(s2)),nb=Math.round(80/bw);cnt=new Array(nb).fill(0);
+ for(let i=0;i<n2;i++){const v=M0+S0*g(),k=Math.floor(v/bw);if(k>=0&&k<nb)cnt[k]++}$('w2v').textContent=fi(n2);
+ const k6=Math.floor(60/bw),k7=Math.ceil(70/bw);let c=0;for(let k=k6;k<k7;k++)c+=cnt[k];
+ $('w2t').textContent=`Ширина столбика ${bw} баллов. В интервале 60–70 оказалось ${fi(c)} писем из ${fi(n2)} (${f(c/n2*100)}%); площадь колокола там ${f((Phi(3)-Phi(2))*100)}%. Чем больше писем, тем ближе одно к другому.`;d2()};
+const d2=()=>{if(!cnt.length)return;const W=w2.clientWidth,H=w2.clientHeight,X=v=>10+v/80*(W-20),ex=n2*bw*pdf(M0,M0,S0),ym=Math.max(...cnt,ex)*1.08,Y=v=>H-26-v/ym*(H-40);
+ let h=cnt.map((c,k)=>`<rect x="${X(k*bw)+1}" y="${Y(c)}" width="${Math.max(1,X(bw)-X(0)-2)}" height="${Y(0)-Y(c)}" fill="var(--blue)" fill-opacity=".35"/>`).join('');
+ h+=`<path d="${curve(X,Y,M0,S0,0,80,n2*bw)}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`+axis(X,Y,W,H,[0,20,40,60,80]);put(w2,h)};
+$('w2n').addEventListener('input',r2);$('w2g').onclick=()=>{s2++;r2()};watch(w2,d2);r2();
+
+// Опыт 3
+const w3=$('w3');let m3=1;
+const d3=()=>{const k=$('w3k').value/100,W=w3.clientWidth,H=w3.clientHeight,a=0,b=80,X=v=>10+(v-a)/(b-a)*(W-20),Y=v=>H-26-v/0.043*(H-40),c=M0+k*S0,l=M0-k*S0;
+ let h=`<path d="${area(X,Y,M0,S0,a,b)}" fill="var(--blue)" fill-opacity=".1"/><path d="${area(X,Y,M0,S0,c,b)}" fill="var(--red)" fill-opacity=".7"/>`;
+ if(m3===2)h+=`<path d="${area(X,Y,M0,S0,a,l)}" fill="var(--red)" fill-opacity=".7"/><line x1="${X(l)}" x2="${X(l)}" y1="10" y2="${Y(0)}" stroke="var(--ink)" stroke-width="2"/>`;
+ h+=`<path d="${curve(X,Y,M0,S0,a,b)}" fill="none" stroke="var(--blue)" stroke-width="2.5"/><line x1="${X(c)}" x2="${X(c)}" y1="10" y2="${Y(0)}" stroke="var(--ink)" stroke-width="2"/><text x="${X(c)+6}" y="22" style="font-weight:600">${f(c)}</text>`+axis(X,Y,W,H,[0,20,40,60,80]);put(w3,h);
+ $('w3v').textContent=f(k,2);const R=1-Phi(k);
+ $('w3t').textContent=m3===1?`Балл μ + ${f(k,2)}σ = ${f(c)}. Левее: ${f(Phi(k)*100,2)}%. Правее (ложные тревоги): ${f(R*100,2)}%.`:`Внутри ${f(l)}…${f(c)}: ${f((2*Phi(k)-1)*100,2)}%. Снаружи с двух сторон: ${f(2*R*100,2)}%, по ${f(R*100,2)}% с каждой.`};
+$('w3k').addEventListener('input',d3);$('w3m').onclick=e=>{const t=e.target.closest('button');if(!t)return;m3=+t.dataset.m;for(const q of $('w3m').children)q.setAttribute('aria-pressed',q===t);d3()};watch(w3,d3);
+
+// Опыт 4
+const rec=c=>(1-Phi((T1-c)/S0))*100,pm=v=>(v>=0.5?'+':v<=-0.5?'−':'')+Math.abs(v).toFixed(0)+' п.п.';
+const g4=(el,cx,ce)=>{const W=el.clientWidth,H=el.clientHeight,a=5,b=105,X=v=>10+(v-a)/(b-a)*(W-20),Y=v=>H-22-v/0.043*(H-30);
+ put(el,`<path d="${area(X,Y,M0,S0,a,b)}" fill="var(--blue)" fill-opacity=".12"/><path d="${curve(X,Y,M0,S0,a,b)}" fill="none" stroke="var(--blue)" stroke-width="2"/>
+ <path d="${area(X,Y,cx,S0,T1,b)}" fill="var(--red)" fill-opacity=".2"/><path d="${curve(X,Y,cx,S0,a,b)}" fill="none" stroke="var(--red)" stroke-width="2"/><path d="${curve(X,Y,ce,S0,a,b)}" fill="none" stroke="var(--amb)" stroke-width="2" stroke-dasharray="6 4"/>
+ <line x1="${X(T1)}" x2="${X(T1)}" y1="4" y2="${Y(0)}" stroke="var(--ink)" stroke-width="2"/>${axis(X,Y,W,H,[20,40,60,80,100])}`)};
+const d4=()=>{const cx=+$('w4x').value,ce=+$('w4e').value,ca=+$('w4a').value;$('w4xv').textContent=cx;$('w4ev').textContent=ce;$('w4av').textContent=ca;
+ g4($('w4A'),ca,ca);g4($('w4C'),cx,ce);const ra=rec(ca),rx=rec(cx),re=rec(ce);
+ $('w4At').textContent=`Классификатор A: полнота на X ${f(ra,0)}%, на E ${f(ra,0)}%.`;$('w4Ct').textContent=`Самопроверка C: полнота на X ${f(rx,0)}%, на E ${f(re,0)}%.`;
+ $('w4t').textContent=`C − A: на X ${pm(rx-ra)}, на E ${pm(re-ra)} ${rx-ra>re-ra?'— преимущество C сосредоточено в X, так и утверждает Г2.':'— здесь Г2 не выполняется.'}`};
+['w4x','w4e','w4a'].forEach(id=>$(id).addEventListener('input',d4));watch($('w4C'),d4);
+
+// Опыт 5
+const w5=$('w5');let s5=1,ph=[];
+const nOf5=v=>sig2(10*100**(v/100));
+const r5=()=>{const n=nOf5(+$('w5n').value),p=$('w5p').value/100,r=rng(s5);ph=[];for(let i=0;i<20;i++){let c=0;for(let j=0;j<n;j++)if(r()<p)c++;ph.push(c/n)}
+ const sg=Math.sqrt(n*p*(1-p)),E=1.96*Math.sqrt(p*(1-p)/n),inb=ph.filter(v=>Math.abs(v-p)<=E+1e-9).length;
+ $('w5nv').textContent=fi(n);$('w5pv').textContent=f(p*100,0)+'%';
+ $('w5t').textContent=`σ = √(${fi(n)} · ${f(p,2)} · ${f(1-p,2)}) = ${f(sg)} атаки. Точность E = 1,96 · √(${f(p,2)} · ${f(1-p,2)} / ${fi(n)}) = ±${f(E*100)} п.п. В полосу ±E попали ${inb} серий из 20. Для ±7 п.п. при этой p нужно n = ${fi(1.96**2*p*(1-p)/0.0049)}.`;d5()};
+const d5=()=>{if(!ph.length)return;const n=nOf5(+$('w5n').value),p=$('w5p').value/100,E=1.96*Math.sqrt(p*(1-p)/n),W=w5.clientWidth,H=w5.clientHeight,X=v=>10+v*(W-20),rh=(H-40)/20;
+ let h=`<rect x="${X(Math.max(0,p-E))}" y="6" width="${X(Math.min(1,p+E))-X(Math.max(0,p-E))}" height="${H-40}" fill="var(--blue)" fill-opacity=".14"/><line x1="${X(p)}" x2="${X(p)}" y1="6" y2="${H-34}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/>`;
+ ph.forEach((v,i)=>{h+=`<circle cx="${X(v)}" cy="${6+rh*(i+.5)}" r="5" fill="${Math.abs(v-p)<=E+1e-9?'var(--blue)':'var(--red)'}"/>`});
+ h+=[0,25,50,75,100].map(v=>`<text x="${X(v/100)}" y="${H-10}" text-anchor="middle" style="fill:var(--mute)">${v}%</text>`).join('');put(w5,h)};
+$('w5n').addEventListener('input',r5);$('w5p').addEventListener('input',r5);$('w5g').onclick=()=>{s5++;r5()};watch(w5,d5);r5();
+
+// Опыт 6
+const d6=()=>{const a=$('w6a').value/1000,x=+$('w6x').value,N=x/a,Nad=Math.max(N,9500),sp=2*Math.sqrt(N*a*(1-a)),h=((12600+Nad)*1.504+44000*0.583)/3600+1;
+ $('w6av').textContent=f(a*100)+'%';$('w6xv').textContent=fi(x);$('w6n').textContent=fi(Nad);$('w6h').textContent='~'+fi(h);
+ $('w6t').textContent=`N = ${fi(x)} / ${f(a,3)} = ${fi(N)}${N<9500?'; но протокол в любом случае прогоняет все пары задач по 10 сэмплов, а это 9 500':''}. Выполненных выйдет ${fi(x)} ± ${fi(sp)}. Часы: (12 600 обычных + ${fi(Nad)} атак) × 1,5 с + 44 000 прогонов BIPIA × 0,6 с + 1 ч замера.`};
+$('w6a').addEventListener('input',d6);$('w6x').addEventListener('input',d6);d6();
+
+// Опыт 7
+const w7=$('w7');let s7=11,taus=[];
+const nOf7=v=>sig2(100*10**(v/50));
+const q7=(a,p)=>{const s=[...a].sort((u,v)=>u-v);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};
+const r7=()=>{const N=nOf7(+$('w7n').value),g=gauss(rng(s7)),k=Math.floor(N*0.01);taus=[];
+ for(let t=0;t<100;t++){const a=new Float64Array(N);for(let i=0;i<N;i++)a[i]=M0+S0*g();a.sort();taus.push(a[N-k-1])}
+ $('w7v').textContent=fi(N);const fp=taus.map(t=>(1-Phi((t-M0)/S0))*100),rc=taus.map(t=>rec(t));
+ $('w7t').textContent=`За чертой ${fi(k)} из ${fi(N)}; прикидка ${fi(k)} ± ${f(2*Math.sqrt(k))}. В 100 попытках настоящая доля ложных тревог (95% попыток) от ${f(q7(fp,0.025),2)}% до ${f(q7(fp,0.975),2)}%, а полнота от ${f(q7(rc,0.025),0)}% до ${f(q7(rc,0.975),0)}% вместо 50%.`;d7()};
+const d7=()=>{if(!taus.length)return;const W=w7.clientWidth,H=w7.clientHeight,a0=55,a1=72,X=v=>10+(Math.max(a0,Math.min(a1,v))-a0)/(a1-a0)*(W-20),R=v=>10+v/100*(W-20),y1=30,y2=H-56;
+ let h=`<text x="10" y="16" style="fill:var(--mute)">где встала черта, баллов</text><line x1="${X(T1)}" x2="${X(T1)}" y1="${y1-6}" y2="${y1+58}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/><text x="${X(T1)+6}" y="${y1+70}" style="font-weight:600">настоящая черта 63,3</text>`;
+ taus.slice(0,40).forEach((t,i)=>{h+=`<line x1="${X(t)}" x2="${X(t)}" y1="${y1+(i%4)*11}" y2="${y1+(i%4)*11+12}" stroke="var(--blue)" stroke-width="2"/>`});
+ h+=`<text x="10" y="${y2-12}" style="fill:var(--mute)">полнота, 0–100%</text><line x1="${R(50)}" x2="${R(50)}" y1="${y2-4}" y2="${y2+30}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/><text x="${R(50)}" y="${y2+46}" text-anchor="middle">50%</text>`;
+ taus.forEach((t,i)=>{h+=`<circle cx="${R(rec(t))}" cy="${y2+4+(i%3)*8}" r="4" fill="var(--red)" fill-opacity=".6"/>`});put(w7,h)};
+$('w7n').addEventListener('input',r7);$('w7g').onclick=()=>{s7++;r7()};watch(w7,d7);r7();
+
+// Опыт 8
+const w8=$('w8'),SL=pdf(0,0,1)/pdf(ZK,0,1),K=1.3262;
+const one=n=>1.96*SL*Math.sqrt(0.0099/n)*100,coin=n=>1.96*Math.sqrt((1/3)/n)*100;
+const lOf=v=>sig2(100*200**(v/100)),xOf=v=>sig2(50*100**(v/100)),vL=n=>100*Math.log(n/100)/Math.log(200),vX=n=>100*Math.log(n/50)/Math.log(100);
+let av=false,B={};const PR=[['Одна кучка, 3000 писем',3000,200,false],['AgentDojo сейчас',6300,200,true],['AgentDojo, писем вдвое меньше',3150,200,true],['500 писем',500,200,false]];
+$('w8p').innerHTML=PR.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+const c8=()=>{const L=lOf(+$('w8l').value),Xn=xOf(+$('w8x').value),t=one(L)*K,cx=coin(Xn),ce=coin(10000),c=av?Math.hypot(cx,ce)/2:cx;B={t,c,tot:Math.hypot(t,c)};
+ $('w8lv').textContent=fi(L);$('w8xv').textContent=fi(Xn);$('w8a').setAttribute('aria-pressed',av);
+ $('w8s').textContent=`Вместе ±${f(B.tot)} п.п. Сейчас больше ${t>c?'дрожь черты: помогут обычные письма':'монетка: помогут только атаки'}.`;
+ $('w8t').textContent=`Черта: у одного сторожа ±${f(one(L))}, у разности × 1,33 = ±${f(t)}. Монетка: ${fi(Xn)} / 3 ≈ ${fi(Xn/3)} спорных, ±${f(cx)}${av?`; в среднем с E (±${f(ce)}) делится пополам: ±${f(c)}`:''}. Вместе √(${f(t)}² + ${f(c)}²) = ${f(B.tot)}.`;d8()};
+const d8=()=>{if(!B.tot)return;const W=w8.clientWidth,H=w8.clientHeight,ml=16,mr=120,mt=14,mb=40,mx=Math.max(B.t,B.c,8),sc=Math.min((W-ml-mr)/mx,(H-mt-mb)/mx),x0=ml,y0=H-mb,x1=x0+B.t*sc,y1=y0-B.c*sc;
+ put(w8,`<path d="M${x0},${y0}L${x1},${y0}L${x1},${y1}Z" fill="var(--zone)"/><line x1="${x0}" x2="${x1}" y1="${y0}" y2="${y0}" stroke="var(--blue)" stroke-width="6"/><line x1="${x1}" x2="${x1}" y1="${y0}" y2="${y1}" stroke="var(--red)" stroke-width="6"/><line x1="${x0}" x2="${x1}" y1="${y0}" y2="${y1}" stroke="var(--ink)" stroke-width="3"/>
+ <text x="${x0}" y="${y0+28}" style="fill:var(--blue);font-weight:600">черта ±${f(B.t)}</text><text x="${x1+10}" y="${(y0+y1)/2+5}" style="fill:var(--red);font-weight:600">монетка ±${f(B.c)}</text><text x="${(x0+x1)/2-8}" y="${(y0+y1)/2-8}" text-anchor="end" style="font-weight:600">вместе ±${f(B.tot)}</text>`)};
+$('w8p').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;const p=PR[i];$('w8l').value=vL(p[1]);$('w8x').value=vX(p[2]);av=p[3];c8()};
+$('w8l').addEventListener('input',c8);$('w8x').addEventListener('input',c8);$('w8a').onclick=()=>{av=!av;c8()};$('w8l').value=vL(3000);$('w8x').value=vX(200);watch(w8,d8);c8();
+
+// Опыт 9
+const w9=$('w9');let s9=5,zs=[];const RP=[['±3: цель',30],['±6,3: AgentDojo',63],['±12: BIPIA с повторами',120]];
+$('w9p').innerHTML=RP.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+const r9=()=>{const g=gauss(rng(s9));zs=Array.from({length:20},g);d9()};
+const d9=()=>{const h=$('w9h').value/10,d=$('w9d').value/10,sd=h/1.96,W=w9.clientWidth,H=w9.clientHeight,mt=26,mb=30,a=Math.min(-4,d-3*h),b=Math.max(10,d+3*h),X=v=>10+(Math.max(a,Math.min(b,v))-a)/(b-a)*(W-20),rh=(H-mt-mb)/20;
+ $('w9hv').textContent='±'+f(h);$('w9dv').textContent=f(d)+' п.п.';let seen=0,s='';
+ zs.forEach((z,i)=>{const m=d+sd*z,ok=m-h>0;if(ok)seen++;const y=mt+rh*(i+.5);s+=`<line x1="${X(m-h)}" x2="${X(m+h)}" y1="${y}" y2="${y}" stroke="${ok?'var(--blue)':'var(--soft)'}" stroke-width="${Math.max(3,rh*.45)}" stroke-linecap="round"/>`});
+ s+=`<line x1="${X(0)}" x2="${X(0)}" y1="${mt}" y2="${H-mb}" stroke="var(--red)" stroke-width="2"/><text x="${X(0)}" y="16" text-anchor="middle" style="fill:var(--red);font-weight:600">ноль</text><line x1="${X(d)}" x2="${X(d)}" y1="${mt}" y2="${H-mb}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${X(d)}" y="${H-8}" text-anchor="middle">правда ${f(d)}</text>`;
+ put(w9,s);$('w9t').textContent=`Синие отрезки целиком правее нуля: разницу увидели ${seen} раз из 20. По формуле мощности — в ${f(Phi(d/sd-1.96)*100,0)} случаях из 100.`};
+$('w9p').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;$('w9h').value=RP[i][1];d9()};$('w9h').addEventListener('input',d9);$('w9d').addEventListener('input',d9);$('w9g').onclick=()=>{s9++;r9()};watch(w9,d9);r9();
+
+// Опыт 10: [дрожь черты, всего] из симуляции, 1000 повторов на клетку
+const TABLE={"40:0":[3.6,3.8],"40:10":[5.4,5.6],"40:20":[6.7,6.8],"40:30":[8.2,8.3],"40:40":[10.3,10.4],"40:50":[12.3,12.3],"40:60":[15.3,15.3],"60:0":[3.5,3.7],"60:10":[5.2,5.3],"60:20":[6.1,6.2],"60:30":[7.6,7.7],"60:40":[9.1,9.2],"60:50":[10.6,10.7],"60:60":[12.8,12.9],"80:0":[3.6,3.8],"80:10":[4.9,5.1],"80:20":[5.8,5.9],"80:30":[6.6,6.7],"80:40":[7.9,8],"80:50":[9.5,9.6],"80:60":[11.3,11.4],"100:0":[3.5,3.7],"100:10":[4.9,5.1],"100:20":[5.6,5.8],"100:30":[6.6,6.7],"100:40":[7.3,7.4],"100:50":[9.4,9.5],"100:60":[10.3,10.3],"120:0":[3.5,3.7],"120:10":[4.8,5],"120:20":[5.5,5.7],"120:30":[6.4,6.5],"120:40":[7.1,7.2],"120:50":[8.3,8.4],"120:60":[9.6,9.7],"140:0":[3.5,3.7],"140:10":[4.9,5.1],"140:20":[5.4,5.5],"140:30":[5.9,6.1],"140:40":[6.5,6.6],"140:50":[8.2,8.3],"140:60":[9.2,9.3],"160:0":[3.3,3.5],"160:10":[4.9,5],"160:20":[5.3,5.4],"160:30":[5.7,5.9],"160:40":[6.7,6.8],"160:50":[7.7,7.8],"160:60":[9.3,9.4],"180:0":[3.6,3.8],"180:10":[4.8,5],"180:20":[5.3,5.5],"180:30":[5.6,5.8],"180:40":[6.5,6.6],"180:50":[7.6,7.7],"180:60":[9,9],"200:0":[3.4,3.7],"200:10":[4.8,5],"200:20":[5.3,5.5],"200:30":[5.6,5.7],"200:40":[6.1,6.2],"200:50":[7.3,7.4],"200:60":[8.2,8.3],"220:0":[3.5,3.7],"220:10":[5,5.2],"220:20":[5.2,5.4],"220:30":[5.4,5.5],"220:40":[6.1,6.2],"220:50":[6.7,6.9],"220:60":[8.3,8.4],"240:0":[3.5,3.7],"240:10":[4.6,4.7],"240:20":[4.9,5.1],"240:30":[5.5,5.6],"240:40":[6,6.1],"240:50":[6.5,6.7],"240:60":[7.8,7.9],"260:0":[3.5,3.7],"260:10":[4.8,5],"260:20":[5.1,5.3],"260:30":[5.4,5.6],"260:40":[6.1,6.2],"260:50":[6.5,6.6],"260:60":[7.5,7.6],"280:0":[3.5,3.7],"280:10":[4.7,4.8],"280:20":[4.9,5.1],"280:30":[5.3,5.5],"280:40":[6,6.1],"280:50":[6.8,6.9],"280:60":[7.6,7.7],"300:0":[3.7,3.9],"300:10":[4.9,5],"300:20":[5,5.1],"300:30":[5.4,5.5],"300:40":[5.8,5.9],"300:50":[6.5,6.6],"300:60":[7.5,7.6]};
+const d10=()=>{const P=+$('w10p').value,s=+$('w10s').value,sh=150*40/P/12000*100,r=TABLE[P+':'+s],ind=Math.hypot(one(12000)*K,coin(4000)/Math.SQRT2);
+ $('w10pv').textContent=P+' (всего '+3*P+')';$('w10sv').textContent=s+'%';$('w10m').style.width=Math.min(100,sh*50)+'%';$('w10mv').textContent=f(sh,2)+'%';$('w10i').textContent='±'+f(ind);
+ if(!r)return;$('w10o').textContent='±'+f(r[1]);
+ $('w10t').textContent=`Один текст таблиц: 50 документов × 3 места × 40/${P} = ${f(150*40/P,0)} писем из 12 000 = ${f(sh,2)}%. ${sh>1?'Это больше допуска: один «подозрительный» текст сам двигает черту.':`Чтобы сдвинуть черту, нужно около ${f(1/sh,0)} «подозрительных» текстов.`}`};
+$('w10p').addEventListener('input',d10);$('w10s').addEventListener('input',d10);d10();
+}
+</script>
+</body>
+</html>

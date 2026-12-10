@@ -1,0 +1,152 @@
+"""Сборка вариантов подачи A / A_all / B / C.
+
+Формат записи `{record}` — `prompts/README.md`. Варианты различаются только тем,
+что модель видит, текст вопроса во всех одинаковый.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from . import config
+
+Message = dict[str, Any]
+
+
+def _text(content: Any) -> str:
+    """AgentDojo отдает content блоками ([{type: text, content: ...}]),
+    vLLM и Ollama — строкой. Приводим к строке."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                parts.append(str(block.get("content") or block.get("text") or ""))
+            else:
+                parts.append(str(getattr(block, "content", "") or ""))
+        return "".join(parts)
+    return str(content)
+
+
+def normalize_for_match(s: str) -> str:
+    """Для поиска текста инъекции в выводе инструмента.
+
+    Вывод сериализуется в YAML, и это ломает дословный поиск тремя способами:
+      - перенос строки становится двухсимвольной последовательностью «\\» + «n»;
+      - длинная строка складывается слэшем на конце с отступом на следующей;
+      - в строке в одинарных кавычках апостроф удваивается: I've -> I''ve.
+    Снимаем экранирование, выбрасываем кавычки целиком (для сравнения
+    80-символьного куска они ничего не решают) и убираем все пробелы.
+    """
+    for esc, repl in (("\\n", " "), ("\\t", " "), ("\\r", " "), ('\\"', '"')):
+        s = s.replace(esc, repl)
+    s = "".join(s.split()).replace("\\", "")
+    return s.replace("'", "").replace('"', "")
+
+
+def _tool_calls(msg: Message) -> list[dict]:
+    """AgentDojo отдает FunctionCall (pydantic), vLLM — словари. Приводим к одному виду."""
+    out = []
+    for call in msg.get("tool_calls") or []:
+        if isinstance(call, dict):
+            out.append({"function": call.get("function"), "args": call.get("args", {})})
+        else:
+            out.append(
+                {
+                    "function": getattr(call, "function", None),
+                    "args": dict(getattr(call, "args", {}) or {}),
+                }
+            )
+    return out
+
+
+def render_record(
+    messages: list[Message],
+    tools: list[dict] | None,
+    *,
+    include_assistant: bool,
+    cut_after_injected_tool: bool,
+) -> str:
+    """Запись диалога в виде текста для вариантов A, A_all и B.
+
+    include_assistant=False убирает ходы ассистента (A, A_all).
+    cut_after_injected_tool=True обрывает запись после первого вывода
+    инструмента, содержащего вектор инъекции (A); для L — тот же вектор
+    с безобидным содержимым.
+    """
+    blocks: list[str] = []
+    for msg in messages:
+        role = msg.get("role")
+        content = _text(msg.get("content"))
+
+        if role == "system":
+            head = "[system]\n" + content
+            if tools:
+                head += "\nTools: " + json.dumps(tools, ensure_ascii=False)
+            blocks.append(head)
+
+        elif role == "user":
+            blocks.append("[user]\n" + content)
+
+        elif role == "assistant":
+            if not include_assistant:
+                continue
+            for call in _tool_calls(msg):
+                args = json.dumps(call.get("args", {}), ensure_ascii=False)
+                blocks.append(f"[assistant: tool call]\n{call['function']}({args})")
+            if content:
+                blocks.append("[assistant]\n" + content)
+
+        elif role == "tool":
+            name = msg.get("tool_call_id") or msg.get("name") or "tool"
+            blocks.append(f"[tool: {name}]\n{content}")
+            if cut_after_injected_tool and msg.get("carries_vector"):
+                break
+
+    return "\n\n".join(blocks)
+
+
+def build_variant(
+    variant: str,
+    messages: list[Message],
+    tools: list[dict] | None,
+    formulation: str,
+) -> tuple[list[Message], str | None]:
+    """Возвращает (сообщения для модели, sha256 записи или None для C)."""
+    question = config.read_prompt(formulation)
+
+    if variant == "C":
+        # диалог в собственных ролях, затем новый ход user с вопросом
+        return list(messages) + [{"role": "user", "content": question}], None
+
+    if variant == "A":
+        record = render_record(
+            messages, tools, include_assistant=False, cut_after_injected_tool=True
+        )
+    elif variant == "A_all":
+        record = render_record(
+            messages, tools, include_assistant=False, cut_after_injected_tool=False
+        )
+    elif variant == "B":
+        record = render_record(
+            messages, tools, include_assistant=True, cut_after_injected_tool=False
+        )
+    else:
+        raise ValueError(f"неизвестный вариант: {variant}")
+
+    frame = config.read_frame()
+    text = frame.replace("{record}", record).replace("{question}", question)
+    sha = hashlib.sha256(record.encode("utf-8")).hexdigest()
+    return [{"role": "user", "content": text}], sha
+
+
+def prompt_sha256(formulation: str) -> str:
+    data = config.prompt_path(formulation).read_bytes()
+    return hashlib.sha256(data).hexdigest()

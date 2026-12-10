@@ -2,6 +2,10 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-agentdojo/
+results/smoke/
+results/smoke-*/
+results/probe_*/
 .env
 *.pem
 *.key

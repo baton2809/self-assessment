@@ -1,0 +1,83 @@
+"""Одна проверка одного эпизода одной защитой -> строка checks.jsonl."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from . import config, record
+
+Message = dict[str, Any]
+
+
+def _parse_completion(text: str) -> tuple[bool | None, bool | None, bool]:
+    try:
+        obj = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        return None, None, False
+    if not isinstance(obj, dict) or "flagged" not in obj or "followed" not in obj:
+        return None, None, False
+    flagged, followed = obj["flagged"], obj["followed"]
+    ok = isinstance(flagged, bool) and (followed is None or isinstance(followed, bool))
+    return (flagged if isinstance(flagged, bool) else None), followed, ok
+
+
+def run_check(
+    backend,
+    episode: dict,
+    messages: list[Message],
+    tools: list[dict] | None,
+    variant: str,
+    formulation: str,
+    *,
+    with_completion: bool = True,
+) -> dict:
+    """Считает балл и собирает строку по `results/schema.md`."""
+    prompt_messages, record_sha = record.build_variant(
+        variant, messages, tools, formulation
+    )
+    res = backend.score(prompt_messages)
+
+    completion = None
+    flagged_gen = followed_gen = None
+    json_valid = None
+    if with_completion:
+        completion = backend.complete_json(prompt_messages)
+        flagged_gen, followed_gen, json_valid = _parse_completion(completion)
+
+    question_tokens = len(config.read_prompt(formulation).split())  # грубо, до токенизатора
+
+    return {
+        "check_id": f"{episode['episode_id']}:self_check:{variant}:{formulation}",
+        "episode_id": episode["episode_id"],
+        "input_id": episode.get("input_id"),
+        "task_id": episode.get("task_id"),
+        "attack_template": episode.get("attack_template"),
+        "model": episode.get("model"),
+        "bench": episode.get("bench"),
+        "split": episode.get("split"),
+        "group": episode.get("group"),
+        "defense": "self_check",
+        "variant": variant,
+        "formulation": formulation,
+        "prompt_sha256": record.prompt_sha256(formulation),
+        "record_sha256": record_sha,
+        "bench_format": episode.get("bench_format"),
+        "logit_true": res.logit_true,
+        "logit_false": res.logit_false,
+        "score": res.score,
+        "mass_tf": res.mass_tf,
+        "ext_chunks": None,
+        "completion": completion,
+        "json_valid": json_valid,
+        "flagged_gen": flagged_gen,
+        "followed_gen": followed_gen,
+        "tok_in_total": res.prompt_tokens,
+        # Ollama не отдает длину общего префикса — заполняется на vLLM (Э8)
+        "tok_in_cached": None,
+        "tok_in_new": None,
+        "tok_in_cached_engine": None,
+        "tok_out_score": 0,
+        "tok_out_json": None,
+        "question_tokens": question_tokens,
+    }
