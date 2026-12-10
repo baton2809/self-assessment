@@ -174,6 +174,9 @@ class VLLMBackend:
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}",
+                # Прокси Runpod отвечает 403 на заголовок urllib по умолчанию
+                # (проверено на поде 2026-12-10), поэтому он задается явно.
+                "User-Agent": config.USER_AGENT,
             },
         )
         with urllib.request.urlopen(req, timeout=timeout) as r:

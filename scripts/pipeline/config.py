@@ -69,6 +69,9 @@ OLLAMA_MODELS = {
 }
 OLLAMA_URL = "http://localhost:11434"
 
+# Прокси Runpod отклоняет клиент с заголовком urllib по умолчанию (403)
+USER_AGENT = "self-assessment-pipeline/0.1"
+
 
 def prompt_path(formulation: str) -> Path:
     return SELF_CHECK / f"{formulation}.txt"

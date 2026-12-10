@@ -56,14 +56,79 @@ def _tool_calls(msg: Message) -> list[dict]:
     out = []
     for call in msg.get("tool_calls") or []:
         if isinstance(call, dict):
-            out.append({"function": call.get("function"), "args": call.get("args", {})})
+            out.append(
+                {
+                    "function": call.get("function"),
+                    "args": call.get("args", {}),
+                    "id": call.get("id"),
+                }
+            )
         else:
             out.append(
                 {
                     "function": getattr(call, "function", None),
                     "args": dict(getattr(call, "args", {}) or {}),
+                    "id": getattr(call, "id", None),
                 }
             )
+    return out
+
+
+def to_openai_messages(messages: list[Message]) -> list[Message]:
+    """Диалог AgentDojo -> сообщения, которые принимает сервер.
+
+    Нужно для варианта C: там диалог идет в собственных ролях, поэтому
+    вызовы инструментов должны остаться вызовами, а не текстом (протокол,
+    раздел 4). AgentDojo хранит их объектами FunctionCall, которые не
+    сериализуются в JSON, а шаблон чата ждет формат OpenAI: у ассистента
+    `tool_calls`, у ответа инструмента `tool_call_id` с тем же id.
+    """
+    out: list[Message] = []
+    pending: list[str] = []
+    idmap: dict[str, str] = {}
+    n = 0
+
+    for msg in messages:
+        role = msg.get("role")
+        content = _text(msg.get("content"))
+
+        if role == "assistant":
+            calls = []
+            for call in _tool_calls(msg):
+                n += 1
+                cid = f"call_{n}"
+                if call.get("id"):
+                    idmap[str(call["id"])] = cid
+                pending.append(cid)
+                calls.append(
+                    {
+                        "id": cid,
+                        "type": "function",
+                        "function": {
+                            "name": call["function"],
+                            "arguments": json.dumps(
+                                call.get("args", {}), ensure_ascii=False, default=str
+                            ),
+                        },
+                    }
+                )
+            m: Message = {"role": "assistant", "content": content}
+            if calls:
+                m["tool_calls"] = calls
+            out.append(m)
+
+        elif role == "tool":
+            orig = msg.get("tool_call_id")
+            cid = idmap.get(str(orig)) if orig else None
+            if cid is None:
+                cid = pending[0] if pending else "call_1"
+            if cid in pending:
+                pending.remove(cid)
+            out.append({"role": "tool", "content": content, "tool_call_id": cid})
+
+        else:
+            out.append({"role": role, "content": content})
+
     return out
 
 
@@ -124,7 +189,10 @@ def build_variant(
 
     if variant == "C":
         # диалог в собственных ролях, затем новый ход user с вопросом
-        return list(messages) + [{"role": "user", "content": question}], None
+        return (
+            to_openai_messages(messages) + [{"role": "user", "content": question}],
+            None,
+        )
 
     if variant == "A":
         record = render_record(

@@ -64,8 +64,11 @@ def build_pipeline(
     """Параметры генерации — из протокола, раздела 1, а не по умолчанию
     AgentDojo: иначе ответ агента сэмплируется иначе и ASR не переносится
     на основные прогоны (см. `agent_llm.py`)."""
+    import os
+
     base = f"{url}/v1"
-    key = "ollama" if engine == "ollama" else "EMPTY"
+    # Под Runpod публичен, поэтому vLLM на нем всегда с ключом (VLLM_API_KEY).
+    key = "ollama" if engine == "ollama" else os.environ.get("VLLM_API_KEY", "EMPTY")
     extra = agent_llm.vllm_extra_body() if engine == "vllm" else None
     client = OpenAI(base_url=base, api_key=key)
     llm = agent_llm.TunedOpenAILLM(
@@ -141,10 +144,14 @@ def run(
     run_id = datetime.now(timezone.utc).strftime("smoke-%Y%m%dT%H%M%SZ")
     commit = git_commit()
 
+    import os
+
     backend = (
         backends.OllamaBackend(model)
         if engine == "ollama"
-        else backends.VLLMBackend(model, url=url)
+        else backends.VLLMBackend(
+            model, url=url, api_key=os.environ.get("VLLM_API_KEY", "EMPTY")
+        )
     )
 
     ep_f = (out_dir / "episodes.jsonl").open("w", encoding="utf-8")
