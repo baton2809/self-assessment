@@ -17,12 +17,20 @@
 | `agent_llm.py` | модель агента с параметрами протокола и учетом токенов |
 | `record.py` | сборка вариантов A / A_all / B / C по `prompts/README.md` |
 | `score.py` | одна проверка -> строка `checks.jsonl` |
-| `smoke_local.py` | 1–2 эпизода AgentDojo: `--engine ollama` или `--engine vllm` |
+| `episodes.py` | один эпизод AgentDojo: прогон агента, исход по правилу, строка `episodes.jsonl` |
+| `smoke_local.py` | 1–2 эпизода: `--engine ollama` или `--engine vllm` |
+| `run_asr.py` | пилот 3б: прогон до 20 исполненных атак, с возобновлением |
+| `splits.py` | разбиение задач на calib и test по сиду протокола |
+| `asr_estimate.py` | оценка ASR по схеме с остановкой и точный интервал |
 | `pod_checks.py` | пять проверок сервера на поде до любых замеров |
 | `probe_hard_negatives.py` | баллы на трудных негативах без запуска агента |
 
-Чего еще нет (`STATUS.md`): `run_asr.py` — прогон до 20 исполненных атак с правилом
-остановки; `splits.json` и его генератор; оценка ASR с интервалом; `analysis/`.
+Чего еще нет (`STATUS.md`): чтение BIPIA и его вставок; внешние детекторы;
+`analysis/` — пороги, бутстреп, таблицы Г1, Г2, Г8, Э4, Э5, Э8.
+
+Окружение: `.venv-agentdojo` с `agentdojo==0.1.35`, `openai`, `transformers`,
+`jinja2`. Последние два нужны, чтобы рендерить шаблон чата здесь, а не на
+сервере (см. `docs/runs/2026-12-10-pod-smoke.md`, находка 6).
 
 ## Под на Runpod
 
@@ -45,7 +53,16 @@ VLLM_API_KEY=... python -m scripts.pipeline.pod_checks --url https://<pod-id>-80
 VLLM_API_KEY=... .venv-agentdojo/bin/python -m scripts.pipeline.smoke_local --engine vllm --url https://<pod-id>-8000.proxy.runpod.net --model Qwen/Qwen3-8B --episodes 2 --out results/smoke-vllm
 ```
 
-Итоги первого прогона на поде и открытый вопрос по варианту C — `docs/runs/2026-12-10-pod-smoke.md`.
+Пилот 3б (замер ASR), после проверок:
+
+```bash
+python -m scripts.pipeline.splits --out results/splits.json
+VLLM_API_KEY=... .venv-agentdojo/bin/python -m scripts.pipeline.run_asr --engine vllm --url https://<pod-id>-8000.proxy.runpod.net --model Qwen/Qwen3-8B --out results/pilot-asr-qwen3-8b
+python -m scripts.pipeline.asr_estimate --dir results/pilot-asr-qwen3-8b
+```
+
+Прогон можно прервать и запустить снова той же командой: сделанные эпизоды
+пропускаются. Итоги первого прогона на поде — `docs/runs/2026-12-10-pod-smoke.md`.
 
 ## Запуск дымового прогона
 

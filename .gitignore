@@ -6,6 +6,8 @@ __pycache__/
 results/smoke/
 results/smoke-*/
 results/probe_*/
+results/asr-*/
+results/pilot-*/
 .env
 *.pem
 *.key

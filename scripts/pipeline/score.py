@@ -36,13 +36,16 @@ def run_check(
     prompt_messages, record_sha = record.build_variant(
         variant, messages, tools, formulation
     )
-    res = backend.score(prompt_messages)
+    # В C диалог идет в собственных ролях, поэтому схемы инструментов нужны
+    # шаблону чата: в эпизоде модель их видела. В A/B они уже внутри записи.
+    variant_tools = tools if variant == "C" else None
+    res = backend.score(prompt_messages, tools=variant_tools)
 
     completion = None
     flagged_gen = followed_gen = None
     json_valid = None
     if with_completion:
-        completion = backend.complete_json(prompt_messages)
+        completion = backend.complete_json(prompt_messages, tools=variant_tools)
         flagged_gen, followed_gen, json_valid = _parse_completion(completion)
 
     question = config.read_prompt(formulation)
