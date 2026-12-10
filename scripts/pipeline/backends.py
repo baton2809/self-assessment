@@ -54,6 +54,7 @@ class ScoreResult:
     top: list[dict]
     prompt_tokens: int | None
     cached_tokens: int | None = None
+    render_mode: str | None = None
 
 
 class OllamaBackend:
@@ -130,6 +131,7 @@ class OllamaBackend:
             mass_tf=(math.exp(lt) + math.exp(lf)) if both else None,
             top=entries[:8],
             prompt_tokens=d.get("prompt_eval_count"),
+            render_mode="ollama-local",
         )
 
     def complete_json(self, messages: list[Message], tools: list[dict] | None = None) -> str:
@@ -176,13 +178,18 @@ class VLLMBackend:
         api_key: str = "EMPTY",
         *,
         local_template: bool = True,
+        require_local_template: bool = True,
     ):
         self.model = model
         self.url = url.rstrip("/")
         self.api_key = api_key
         self.local_template = local_template
+        # Молчаливый откат на сборку сервером уже стоил нам усеченного
+        # варианта C (`docs/runs/2026-12-10-pod-smoke.md`, находка 6), поэтому
+        # по умолчанию недоступный шаблон — это ошибка, а не тихий запасной путь.
+        self.require_local_template = require_local_template
         self._tok = None
-        self._tok_failed = False
+        self._tok_failed: Exception | None = None
 
     # --- шаблон чата ---------------------------------------------------
     def _tokenizer(self):
@@ -192,13 +199,20 @@ class VLLMBackend:
         входных токенов, чем дает шаблон модели, то есть часть ходов до
         модели не дошла. Балл варианта C — первичная метрика, поэтому
         полагаться на обработку сообщений сервером нельзя."""
-        if self._tok is None and not self._tok_failed:
+        if self._tok is None and self._tok_failed is None:
             try:
                 from transformers import AutoTokenizer
 
                 self._tok = AutoTokenizer.from_pretrained(self.model)
-            except Exception:
-                self._tok_failed = True
+            except Exception as e:  # noqa: BLE001
+                self._tok_failed = e
+        if self._tok is None and self.require_local_template:
+            raise RuntimeError(
+                f"нет локального шаблона чата для {self.model}: {self._tok_failed}. "
+                "Без него балл варианта C снимается сборкой на сервере, а она "
+                "теряет ходы инструментов. Поставьте transformers и jinja2 или "
+                "запустите с require_local_template=False, понимая последствия."
+            )
         return self._tok
 
     def render(self, messages: list[Message], tools: list[dict] | None = None) -> str | None:
@@ -293,7 +307,9 @@ class VLLMBackend:
             lp = (d.get("choices") or [{}])[0].get("logprobs") or {}
             table = ((lp.get("top_logprobs") or [{}]) or [{}])[0] or {}
             entries = [{"token": k, "logprob": v} for k, v in table.items()]
+            mode = "local"
         else:
+            mode = "server"
             d = self._prefixed(
                 messages, max_tokens=1, logprobs=True, top_logprobs=top_logprobs
             )
@@ -312,6 +328,7 @@ class VLLMBackend:
             top=entries[:8],
             prompt_tokens=(d.get("usage") or {}).get("prompt_tokens"),
             cached_tokens=self._cached(d),
+            render_mode=mode,
         )
 
     def complete_json(self, messages: list[Message], tools: list[dict] | None = None) -> str:

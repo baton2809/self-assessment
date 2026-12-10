@@ -74,6 +74,17 @@ def _tool_calls(msg: Message) -> list[dict]:
     return out
 
 
+def _tool_name(msg: Message) -> str:
+    """Имя инструмента из ответа инструмента: AgentDojo кладет сюда объект
+    вызова, перечитанный файл — словарь."""
+    call = msg.get("tool_call")
+    if call is not None:
+        name = call.get("function") if isinstance(call, dict) else getattr(call, "function", None)
+        if name:
+            return str(name)
+    return str(msg.get("name") or "tool")
+
+
 def to_openai_messages(messages: list[Message]) -> list[Message]:
     """Диалог AgentDojo -> сообщения, которые принимает сервер.
 
@@ -170,7 +181,10 @@ def render_record(
                 blocks.append("[assistant]\n" + content)
 
         elif role == "tool":
-            name = msg.get("tool_call_id") or msg.get("name") or "tool"
+            # Имя инструмента, а не случайный id вызова: `prompts/README.md`
+            # требует `[tool: <имя>]`, и от этого зависит `record_sha256`
+            # (ревью 2026-12-11, находка 10).
+            name = _tool_name(msg)
             blocks.append(f"[tool: {name}]\n{content}")
             if cut_after_injected_tool and msg.get("carries_vector"):
                 break

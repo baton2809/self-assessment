@@ -47,7 +47,7 @@ def run(
 
     usage = agent_llm.UsageLog()
     suite = get_suite(episodes.BENCHMARK_VERSION, suite_name)
-    pipeline = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
+    pipeline, llm = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
     attack = load_attack(ATTACK, suite, pipeline)
     backend = episodes.make_backend(engine, model, url, api_key)
 
@@ -78,10 +78,7 @@ def run(
         episode["run_id"] = run_id
         episode["git_commit"] = commit
         episodes.write_jsonl(out_dir / "episodes.jsonl", [episode])
-        msg_path.write_text(
-            json.dumps(messages, ensure_ascii=False, indent=2, default=str),
-            encoding="utf-8",
-        )
+        episodes.dump_messages(messages, msg_path)
 
         rows = []
         for variant in ("A", "B", "C"):

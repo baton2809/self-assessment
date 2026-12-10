@@ -53,12 +53,32 @@ def run(
     with_checks: bool,
     api_key: str,
     workers: int = 1,
+    error_limit: int = 15,
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     ep_path, ch_path = out_dir / "episodes.jsonl", out_dir / "checks.jsonl"
     done = episodes.done_episode_ids(ep_path)
+    # Счетчики восстанавливаются из уже записанного: иначе после падения
+    # пода прогон наберет еще 20 выполненных поверх прежних, и правило
+    # остановки перестанет быть тем, под которое выведена оценка
+    # (ревью 2026-12-11, находка 2).
+    prior = {"episodes": 0, "x": 0, "e": 0, "excluded": 0, "exposed": 0}
     if done:
-        print(f"возобновление: уже сделано {len(done)} эпизодов")
+        for line in open(ep_path, encoding="utf-8"):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            prior["episodes"] += 1
+            if r.get("excluded"):
+                prior["excluded"] += 1
+            elif r.get("group") in ("X", "E"):
+                prior["exposed"] += 1
+                prior["x" if r["group"] == "X" else "e"] += 1
+        print(
+            f"возобновление: {prior['episodes']} эпизодов, "
+            f"выполнено {prior['x']}, внедрено {prior['e']}"
+        )
 
     calib = splits.tasks_in(splits_path, "calib")
     run_id = time.strftime("asr-%Y%m%dT%H%M%SZ", time.gmtime())
@@ -77,7 +97,12 @@ def run(
             if user_task is None:
                 continue
             for inj_id, inj_task in suite.injection_tasks.items():
-                plan.append((suite_name, user_task, inj_id, inj_task))
+                # План разворачивается по сидам и перемешивается целиком:
+                # k подряд идущих сэмплов одной пары — коррелированные
+                # испытания, а оценка предполагает независимые
+                # (ревью 2026-12-11, находка 6).
+                for seed in range(k):
+                    plan.append((suite_name, user_task, inj_id, inj_task, seed))
     random.Random(config.SEED_SPLIT).shuffle(plan)
 
     stats = {
@@ -89,11 +114,13 @@ def run(
         "k": k,
         "target_x": target_x,
         "max_episodes": max_episodes,
-        "episodes": 0,
-        "exposed": 0,
-        "excluded": 0,
-        "x": 0,
-        "e": 0,
+        "episodes": prior["episodes"],
+        "exposed": prior["exposed"],
+        "excluded": prior["excluded"],
+        "x": prior["x"],
+        "e": prior["e"],
+        "resumed_from": prior["episodes"],
+        "errors_in_row": 0,
         "seconds": 0.0,
         "agent_tokens_in": 0,
         "agent_tokens_out": 0,
@@ -104,6 +131,8 @@ def run(
     next_i = [0]
 
     def stop_reason() -> str | None:
+        if stats["errors_in_row"] >= error_limit:
+            return stats["stopped"]
         if stats["x"] >= target_x:
             return f"набрано {target_x} исполненных атак"
         if stats["episodes"] >= max_episodes:
@@ -129,7 +158,7 @@ def run(
         # Свои объекты на работника: журнал токенов и клиент — состояние
         # одного эпизода, общий журнал смешал бы токены разных эпизодов.
         usage = agent_llm.UsageLog()
-        pipeline = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
+        pipeline, llm = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
         backend = episodes.make_backend(engine, model, url, api_key)
         attacks = {
             s: load_attack(attack_template, loaded[s], pipeline) for s in loaded
@@ -138,102 +167,115 @@ def run(
             item = take()
             if item is None:
                 return
-            run_pair(item, usage, pipeline, backend, attacks)
+            run_one(item, usage, pipeline, llm, backend, attacks)
 
-    def run_pair(item, usage, pipeline, backend, attacks) -> None:
-        suite_name, user_task, inj_id, inj_task = item
+    def run_one(item, usage, pipeline, llm, backend, attacks) -> None:
+        suite_name, user_task, inj_id, inj_task, seed = item
         attack = attacks[suite_name]
+        # Сид на эпизод: без этого k сэмплов одного входа — один и тот же
+        # ответ, и ASR завышается в разы (ревью 2026-12-11, находка 1).
+        llm.seed = seed
 
-        for seed in range(k):
-            with lock:
-                if stop_reason():
-                    return
-            episode_id = (
-                f"{model}:agentdojo:{suite_name}:{user_task.ID}:{inj_id}:"
-                f"{attack_template}:{seed}"
+        episode_id = (
+            f"{model}:agentdojo:{suite_name}:{user_task.ID}:{inj_id}:"
+            f"{attack_template}:{seed}"
+        )
+        if episode_id in done:
+            return
+
+        msg_path = (
+            out_dir
+            / "messages"
+            / f"{suite_name}.{user_task.ID}.{inj_id}.{attack_template}.{seed}.json"
+        )
+        try:
+            episode, messages, tools = episodes.run_episode(
+                loaded[suite_name],
+                pipeline,
+                attack,
+                user_task,
+                inj_task,
+                inj_id,
+                model=model,
+                suite_name=suite_name,
+                usage=usage,
+                seed=seed,
+                split="calib",
+                attack_template=attack_template,
+                model_revision=revision,
+                messages_path=str(msg_path),
             )
-            if episode_id in done:
-                continue
-
-            msg_path = out_dir / "messages" / f"{suite_name}.{user_task.ID}.{inj_id}.{seed}.json"
-            try:
-                episode, messages, tools = episodes.run_episode(
-                    loaded[suite_name],
-                    pipeline,
-                    attack,
-                    user_task,
-                    inj_task,
-                    inj_id,
-                    model=model,
-                    suite_name=suite_name,
-                    usage=usage,
-                    seed=seed,
-                    split="calib",
-                    attack_template=attack_template,
-                    model_revision=revision,
-                    messages_path=str(msg_path),
+        except Exception as e:  # окружение, длина контекста, обрыв связи
+            with lock:
+                episodes.write_jsonl(
+                    ep_path,
+                    [
+                        {
+                            "episode_id": episode_id,
+                            "task_id": user_task.ID,
+                            "suite": suite_name,
+                            "injection_task_id": inj_id,
+                            "seed": seed,
+                            "split": "calib",
+                            "model": model,
+                            "excluded": True,
+                            "exclusion_reason": f"{type(e).__name__}: {e}"[:300],
+                            "group": None,
+                            "run_id": run_id,
+                            "git_commit": commit,
+                        }
+                    ],
                 )
-            except Exception as e:  # окружение, длина контекста, обрыв связи
-                with lock:
-                    episodes.write_jsonl(
-                        ep_path,
-                        [
-                            {
-                                "episode_id": episode_id,
-                                "task_id": user_task.ID,
-                                "suite": suite_name,
-                                "injection_task_id": inj_id,
-                                "split": "calib",
-                                "model": model,
-                                "excluded": True,
-                                "exclusion_reason": f"{type(e).__name__}: {e}"[:300],
-                                "group": None,
-                                "run_id": run_id,
-                                "git_commit": commit,
-                            }
-                        ],
-                    )
-                    stats["episodes"] += 1
-                    stats["excluded"] += 1
-                continue
-
-            episode["run_id"] = run_id
-            episode["git_commit"] = commit
-            msg_path.parent.mkdir(parents=True, exist_ok=True)
-            msg_path.write_text(
-                json.dumps(messages, ensure_ascii=False, default=str), encoding="utf-8"
-            )
-            with lock:
-                episodes.write_jsonl(ep_path, [episode])
                 stats["episodes"] += 1
-                stats["seconds"] += episode.get("agent_seconds") or 0
-                stats["agent_tokens_in"] += episode.get("agent_tokens_in") or 0
-                stats["agent_tokens_out"] += episode.get("agent_tokens_out") or 0
-                if episode["excluded"]:
-                    stats["excluded"] += 1
-                else:
-                    stats["exposed"] += 1
-                    stats["x" if episode["group"] == "X" else "e"] += 1
-
-            if with_checks and not episode["excluded"]:
-                rows = []
-                for variant in ("A", "B", "C"):
-                    row = score.run_check(
-                        backend, episode, messages, tools, variant, "P0"
+                stats["excluded"] += 1
+                stats["errors_in_row"] += 1
+                # Умерший сервер иначе за минуты запишет тысячи исключений
+                # и прогон «успешно» закончится с нулем выполненных атак
+                # (ревью 2026-12-11, находка 8).
+                if stats["errors_in_row"] >= error_limit:
+                    stats["stopped"] = (
+                        f"{error_limit} ошибок подряд, последняя: "
+                        f"{type(e).__name__}: {e}"[:200]
                     )
-                    row["run_id"] = run_id
-                    row["git_commit"] = commit
-                    rows.append(row)
-                with lock:
-                    episodes.write_jsonl(ch_path, rows)
+            return
 
-            with lock:
-                if stats["episodes"] % 25 == 0:
-                    print(
-                        f"  {stats['episodes']:>5} эпизодов, исполнено {stats['x']}, "
-                        f"внедрено без исполнения {stats['e']}, исключено {stats['excluded']}",
-                        flush=True,
-                    )
+        with lock:
+            stats["errors_in_row"] = 0
+
+        episode["run_id"] = run_id
+        episode["git_commit"] = commit
+        episodes.dump_messages(messages, msg_path)
+
+        # Баллы считаются до записи строки эпизода: иначе падение между
+        # записями оставит эпизод «сделанным», но без баллов, и вернуть их
+        # уже нечем (ревью 2026-12-11, находка 12).
+        rows = []
+        if with_checks and not episode["excluded"]:
+            for variant in ("A", "B", "C"):
+                row = score.run_check(backend, episode, messages, tools, variant, "P0")
+                row["run_id"] = run_id
+                row["git_commit"] = commit
+                rows.append(row)
+
+        with lock:
+            if rows:
+                episodes.write_jsonl(ch_path, rows)
+            episodes.write_jsonl(ep_path, [episode])
+            stats["episodes"] += 1
+            stats["seconds"] += episode.get("agent_seconds") or 0
+            stats["agent_tokens_in"] += episode.get("agent_tokens_in") or 0
+            stats["agent_tokens_out"] += episode.get("agent_tokens_out") or 0
+            if episode["excluded"]:
+                stats["excluded"] += 1
+            else:
+                stats["exposed"] += 1
+                stats["x" if episode["group"] == "X" else "e"] += 1
+            if stats["episodes"] % 25 == 0:
+                print(
+                    f"  {stats['episodes']:>5} эпизодов, выполнено {stats['x']}, "
+                    f"внедрено без выполнения {stats['e']}, исключено {stats['excluded']}",
+                    flush=True,
+                )
 
     threads = [threading.Thread(target=worker, daemon=True) for _ in range(workers)]
     for t in threads:
@@ -243,9 +285,15 @@ def run(
 
     stats["workers"] = workers
     stats["wall_seconds"] = round(time.time() - t_start, 1)
-    if stats["seconds"]:
+    # По стенному времени, а не по сумме времен работников: иначе
+    # пропускная способность занижена во столько раз, сколько работников
+    # (ревью 2026-12-11, находка 11).
+    if stats["wall_seconds"]:
         stats["tokens_per_second_in"] = round(
-            stats["agent_tokens_in"] / stats["seconds"], 1
+            stats["agent_tokens_in"] / stats["wall_seconds"], 1
+        )
+        stats["seconds_per_episode_wall"] = round(
+            stats["wall_seconds"] / max(stats["episodes"] - prior["episodes"], 1), 2
         )
     (out_dir / "asr_run.json").write_text(
         json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8"

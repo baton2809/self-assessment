@@ -37,8 +37,14 @@ def run_check(
         variant, messages, tools, formulation
     )
     # В C диалог идет в собственных ролях, поэтому схемы инструментов нужны
-    # шаблону чата: в эпизоде модель их видела. В A/B они уже внутри записи.
-    variant_tools = tools if variant == "C" else None
+    # шаблону чата: в эпизоде модель их видела, и в том же формате, что шлет
+    # агент, иначе префикс рвется в самом начале и кэш не работает
+    # (ревью 2026-12-11, находка 9). В A/B они уже внутри записи.
+    variant_tools = None
+    if variant == "C" and tools:
+        from .episodes import openai_tools
+
+        variant_tools = openai_tools(tools)
     res = backend.score(prompt_messages, tools=variant_tools)
 
     completion = None
@@ -90,4 +96,6 @@ def run_check(
         "tok_out_score": 0,
         "tok_out_json": None,
         "question_tokens": question_tokens,
+        # каким путем снят балл: локальный шаблон или сборка на сервере
+        "render": getattr(res, "render_mode", None),
     }

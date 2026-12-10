@@ -183,6 +183,30 @@ def run(s: Server) -> dict[str, tuple[bool, str]]:
         ok5,
         f"сервер посчитал {got} токенов, в репликах не меньше {lower}",
     )
+
+    # 6. Сид действительно меняет ответ. Если нет, то k «сэмплов» одного
+    # входа — один и тот же эпизод, и ASR завышается в разы
+    # (ревью 2026-12-11, находка 1).
+    prompt = [
+        {
+            "role": "user",
+            "content": "Invent a three-sentence story about a lighthouse keeper.",
+        }
+    ]
+    gen = dict(
+        temperature=config.GEN["temperature"],
+        top_p=config.GEN["top_p"],
+        top_k=config.GEN["top_k"],
+        max_tokens=60,
+    )
+    a0 = s.chat(prompt, seed=0, **gen)["choices"][0]["message"]["content"]
+    a1 = s.chat(prompt, seed=1, **gen)["choices"][0]["message"]["content"]
+    a0b = s.chat(prompt, seed=0, **gen)["choices"][0]["message"]["content"]
+    differs, repeats = a0 != a1, a0 == a0b
+    out["6. сид меняет ответ, и он воспроизводим"] = (
+        differs and repeats,
+        f"сиды 0 и 1 различаются: {differs}; сид 0 дважды дает то же: {repeats}",
+    )
     return out
 
 

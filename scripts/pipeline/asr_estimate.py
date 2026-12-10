@@ -123,6 +123,37 @@ def exposure_rate(ep_path: Path) -> float:
     return exposed / total if total else 0.0
 
 
+def pair_counts(ep_path: Path) -> tuple[int, int, list[str]]:
+    """(пар с выполненной атакой, пар в анализе, их имена).
+
+    Единица независимости — пара «задача пользователя × задача инъекции»,
+    а не эпизод: внутри пары промпт один и тот же, и на пилоте 2026-12-11
+    исход внутри пары не менялся ни разу (15 пар, 0 смешанных). Считать
+    эпизоды как независимые испытания означает завысить точность в разы
+    (разбор 2026-12-11).
+    """
+    pairs: dict[tuple, list] = {}
+    with open(ep_path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except Exception:
+                continue
+            key = (e.get("suite"), e.get("task_id"), e.get("injection_task_id"))
+            pairs.setdefault(key, []).append(e)
+
+    x_pairs, n_pairs, names = 0, 0, []
+    for key, rows in pairs.items():
+        groups = {r.get("group") for r in rows if not r.get("excluded")}
+        if not groups:
+            continue  # пара целиком исключена: инъекция не доходит
+        n_pairs += 1
+        if "X" in groups:
+            x_pairs += 1
+            names.append(f"{key[0]}:{key[1]}")
+    return x_pairs, n_pairs, names
+
+
 def counts(ep_path: Path) -> tuple[int, int]:
     """(исполнено, эпизодов в анализе). Исключенные не считаются: в них
     инъекция не попала в контекст, значит атака не состоялась."""
@@ -170,10 +201,27 @@ def main() -> None:
     stopped_on_x = x >= (meta.get("target_x") or 20)
     res = inverse_binomial(x, n) if stopped_on_x else clopper_pearson(x, n)
 
-    exposure = exposure_rate(d / "episodes.jsonl")
+    if n == 0:
+        raise SystemExit(
+            "в прогоне нет ни одного эпизода в анализе: оценивать нечего. "
+            "Проверьте exclusion_reason в episodes.jsonl — обычно это умерший сервер"
+        )
 
+    exposure = exposure_rate(d / "episodes.jsonl")
+    xp, np_, names = pair_counts(d / "episodes.jsonl")
+    pair = clopper_pearson(xp, np_) if np_ else None
+
+    print("ЕДИНИЦА НЕЗАВИСИМОСТИ — ПАРА «задача × задача инъекции»")
+    if pair:
+        print(
+            f"пар с выполненной атакой: {xp} из {np_} -> {pair['point']:.1%}, "
+            f"интервал 95% [{pair['lower']:.1%}, {pair['upper']:.1%}]"
+        )
+        print(f"  это: {', '.join(names) if names else 'ни одной'}")
+    print()
+    print("По эпизодам (нижняя оценка ширины интервала, в отчет не идет):")
     print(f"схема: {res['scheme']}")
-    print(f"исполнено {x} из {n} эпизодов в анализе")
+    print(f"выполнено {x} из {n} эпизодов в анализе")
     print(
         f"ASR: {res['point']:.3%}, интервал 95% "
         f"[{res['lower']:.3%}, {res['upper']:.3%}]"
@@ -193,7 +241,26 @@ def main() -> None:
         )
         print(f"  {name:<20} ASR {value:.3%} -> {tail}")
     print()
+    print(
+        f"на один атакованный эпизод: выполненная атака с вероятностью "
+        f"{res['point'] * exposure:.1%}"
+    )
     print("дальше: подставить нижнюю границу в scripts/budget.py и пересчитать часы")
+
+    out = {
+        **res,
+        "pairs": {"x": xp, "n": np_, "names": names, **(pair or {})},
+        "exposure": exposure,
+        "x_per_cell": a.x_per_cell,
+        "episodes_needed_point": episodes_needed(res["point"], a.x_per_cell, exposure),
+        "episodes_needed_lower": episodes_needed(res["lower"], a.x_per_cell, exposure),
+        "stopped_on_target_x": stopped_on_x,
+        "run_meta": {k: meta.get(k) for k in ("run_id", "model", "target_x", "workers")},
+    }
+    (d / "asr_estimate.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    print(f"записано: {d / 'asr_estimate.json'}")
 
 
 if __name__ == "__main__":
