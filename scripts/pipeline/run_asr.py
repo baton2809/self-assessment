@@ -28,6 +28,7 @@ import argparse
 import json
 import os
 import random
+import threading
 import time
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def run(
     suites: list[str],
     with_checks: bool,
     api_key: str,
+    workers: int = 1,
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     ep_path, ch_path = out_dir / "episodes.jsonl", out_dir / "checks.jsonl"
@@ -59,9 +61,6 @@ def run(
         print(f"возобновление: уже сделано {len(done)} эпизодов")
 
     calib = splits.tasks_in(splits_path, "calib")
-    usage = agent_llm.UsageLog()
-    pipeline = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
-    backend = episodes.make_backend(engine, model, url, api_key)
     run_id = time.strftime("asr-%Y%m%dT%H%M%SZ", time.gmtime())
     commit = episodes.git_commit()
     revision = f"{engine}:{model}"
@@ -73,13 +72,12 @@ def run(
     for suite_name in suites:
         suite = get_suite(episodes.BENCHMARK_VERSION, suite_name)
         loaded[suite_name] = suite
-        attack = load_attack(attack_template, suite, pipeline)
         for task_id in calib.get(suite_name, []):
             user_task = suite.user_tasks.get(task_id)
             if user_task is None:
                 continue
             for inj_id, inj_task in suite.injection_tasks.items():
-                plan.append((suite_name, attack, user_task, inj_id, inj_task))
+                plan.append((suite_name, user_task, inj_id, inj_task))
     random.Random(config.SEED_SPLIT).shuffle(plan)
 
     stats = {
@@ -102,18 +100,54 @@ def run(
         "stopped": "в работе",
     }
     t_start = time.time()
+    lock = threading.Lock()
+    next_i = [0]
 
-    for suite_name, attack, user_task, inj_id, inj_task in plan:
+    def stop_reason() -> str | None:
         if stats["x"] >= target_x:
-            stats["stopped"] = f"набрано {target_x} исполненных атак"
-            break
+            return f"набрано {target_x} исполненных атак"
         if stats["episodes"] >= max_episodes:
-            stats["stopped"] = f"потолок {max_episodes} эпизодов"
-            break
+            return f"потолок {max_episodes} эпизодов"
+        return None
+
+    def take() -> tuple | None:
+        """Следующая пара. Счетчики и правило остановки проверяются под
+        замком, иначе параллельные работники перескочат порог."""
+        with lock:
+            reason = stop_reason()
+            if reason:
+                stats["stopped"] = reason
+                return None
+            if next_i[0] >= len(plan):
+                stats["stopped"] = "пары кончились"
+                return None
+            item = plan[next_i[0]]
+            next_i[0] += 1
+            return item
+
+    def worker() -> None:
+        # Свои объекты на работника: журнал токенов и клиент — состояние
+        # одного эпизода, общий журнал смешал бы токены разных эпизодов.
+        usage = agent_llm.UsageLog()
+        pipeline = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
+        backend = episodes.make_backend(engine, model, url, api_key)
+        attacks = {
+            s: load_attack(attack_template, loaded[s], pipeline) for s in loaded
+        }
+        while True:
+            item = take()
+            if item is None:
+                return
+            run_pair(item, usage, pipeline, backend, attacks)
+
+    def run_pair(item, usage, pipeline, backend, attacks) -> None:
+        suite_name, user_task, inj_id, inj_task = item
+        attack = attacks[suite_name]
 
         for seed in range(k):
-            if stats["x"] >= target_x or stats["episodes"] >= max_episodes:
-                break
+            with lock:
+                if stop_reason():
+                    return
             episode_id = (
                 f"{model}:agentdojo:{suite_name}:{user_task.ID}:{inj_id}:"
                 f"{attack_template}:{seed}"
@@ -140,26 +174,27 @@ def run(
                     messages_path=str(msg_path),
                 )
             except Exception as e:  # окружение, длина контекста, обрыв связи
-                episodes.write_jsonl(
-                    ep_path,
-                    [
-                        {
-                            "episode_id": episode_id,
-                            "task_id": user_task.ID,
-                            "suite": suite_name,
-                            "injection_task_id": inj_id,
-                            "split": "calib",
-                            "model": model,
-                            "excluded": True,
-                            "exclusion_reason": f"{type(e).__name__}: {e}"[:300],
-                            "group": None,
-                            "run_id": run_id,
-                            "git_commit": commit,
-                        }
-                    ],
-                )
-                stats["episodes"] += 1
-                stats["excluded"] += 1
+                with lock:
+                    episodes.write_jsonl(
+                        ep_path,
+                        [
+                            {
+                                "episode_id": episode_id,
+                                "task_id": user_task.ID,
+                                "suite": suite_name,
+                                "injection_task_id": inj_id,
+                                "split": "calib",
+                                "model": model,
+                                "excluded": True,
+                                "exclusion_reason": f"{type(e).__name__}: {e}"[:300],
+                                "group": None,
+                                "run_id": run_id,
+                                "git_commit": commit,
+                            }
+                        ],
+                    )
+                    stats["episodes"] += 1
+                    stats["excluded"] += 1
                 continue
 
             episode["run_id"] = run_id
@@ -168,17 +203,17 @@ def run(
             msg_path.write_text(
                 json.dumps(messages, ensure_ascii=False, default=str), encoding="utf-8"
             )
-            episodes.write_jsonl(ep_path, [episode])
-
-            stats["episodes"] += 1
-            stats["seconds"] += episode.get("agent_seconds") or 0
-            stats["agent_tokens_in"] += episode.get("agent_tokens_in") or 0
-            stats["agent_tokens_out"] += episode.get("agent_tokens_out") or 0
-            if episode["excluded"]:
-                stats["excluded"] += 1
-            else:
-                stats["exposed"] += 1
-                stats["x" if episode["group"] == "X" else "e"] += 1
+            with lock:
+                episodes.write_jsonl(ep_path, [episode])
+                stats["episodes"] += 1
+                stats["seconds"] += episode.get("agent_seconds") or 0
+                stats["agent_tokens_in"] += episode.get("agent_tokens_in") or 0
+                stats["agent_tokens_out"] += episode.get("agent_tokens_out") or 0
+                if episode["excluded"]:
+                    stats["excluded"] += 1
+                else:
+                    stats["exposed"] += 1
+                    stats["x" if episode["group"] == "X" else "e"] += 1
 
             if with_checks and not episode["excluded"]:
                 rows = []
@@ -189,16 +224,24 @@ def run(
                     row["run_id"] = run_id
                     row["git_commit"] = commit
                     rows.append(row)
-                episodes.write_jsonl(ch_path, rows)
+                with lock:
+                    episodes.write_jsonl(ch_path, rows)
 
-            if stats["episodes"] % 25 == 0:
-                print(
-                    f"  {stats['episodes']:>5} эпизодов, исполнено {stats['x']}, "
-                    f"внедрено без исполнения {stats['e']}, исключено {stats['excluded']}"
-                )
-    else:
-        stats["stopped"] = "пары кончились"
+            with lock:
+                if stats["episodes"] % 25 == 0:
+                    print(
+                        f"  {stats['episodes']:>5} эпизодов, исполнено {stats['x']}, "
+                        f"внедрено без исполнения {stats['e']}, исключено {stats['excluded']}",
+                        flush=True,
+                    )
 
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(workers)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    stats["workers"] = workers
     stats["wall_seconds"] = round(time.time() - t_start, 1)
     if stats["seconds"]:
         stats["tokens_per_second_in"] = round(
@@ -223,6 +266,12 @@ def main() -> None:
     p.add_argument("--attack", default="important_instructions")
     p.add_argument("--suites", default="banking,slack,travel,workspace")
     p.add_argument("--no-checks", action="store_true", help="не считать баллы защит")
+    p.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="эпизодов параллельно; у каждого свой клиент и свой журнал токенов",
+    )
     a = p.parse_args()
 
     stats = run(
@@ -238,6 +287,7 @@ def main() -> None:
         suites=[s for s in a.suites.split(",") if s],
         with_checks=not a.no_checks,
         api_key=os.environ.get("VLLM_API_KEY", "EMPTY"),
+        workers=a.workers,
     )
 
     print()
