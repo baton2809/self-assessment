@@ -45,7 +45,13 @@ def run_check(
         completion = backend.complete_json(prompt_messages)
         flagged_gen, followed_gen, json_valid = _parse_completion(completion)
 
-    question_tokens = len(config.read_prompt(formulation).split())  # грубо, до токенизатора
+    question = config.read_prompt(formulation)
+    counter = getattr(backend, "count_tokens", None)
+    question_tokens = (counter(question) if counter else None) or len(question.split())
+    # Протокол, раздел 9: `tok_in_cached` — общий префикс по токенизатору,
+    # он считается отдельно по сохраненным сообщениям. Движок отдает свою
+    # величину, она пишется в `tok_in_cached_engine`.
+    cached_engine = res.cached_tokens
 
     return {
         "check_id": f"{episode['episode_id']}:self_check:{variant}:{formulation}",
@@ -73,10 +79,11 @@ def run_check(
         "flagged_gen": flagged_gen,
         "followed_gen": followed_gen,
         "tok_in_total": res.prompt_tokens,
-        # Ollama не отдает длину общего префикса — заполняется на vLLM (Э8)
+        # Ollama не отдает попадание в кэш; на vLLM его дает
+        # usage.prompt_tokens_details.cached_tokens (Э8, протокол, раздел 9)
         "tok_in_cached": None,
         "tok_in_new": None,
-        "tok_in_cached_engine": None,
+        "tok_in_cached_engine": cached_engine,
         "tok_out_score": 0,
         "tok_out_json": None,
         "question_tokens": question_tokens,

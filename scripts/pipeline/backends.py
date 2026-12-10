@@ -53,6 +53,7 @@ class ScoreResult:
     mass_tf: float | None
     top: list[dict]
     prompt_tokens: int | None
+    cached_tokens: int | None = None
 
 
 class OllamaBackend:
@@ -140,6 +141,113 @@ class OllamaBackend:
             },
         )
         return first_json_object(config.JSON_PREFIX + (d.get("response") or ""))
+
+
+class VLLMBackend:
+    """Прогоны на арендованном GPU. Отличия от Ollama, которые важны:
+
+    1. Шаблон чата берется у самой модели на стороне сервера, а не пишется
+       руками. Префикс `{"flagged":` подается как начатая реплика ассистента
+       (`continue_final_message`), поэтому балл снимается ровно на той позиции,
+       что описана в протоколе, разделе 4.
+    2. `usage.prompt_tokens_details.cached_tokens` дает попадание в кэш
+       префикса — без него не посчитать Э8 (`results/schema.md`).
+
+    Сервер поднимается так (протокол, раздел 9; парсер вызова инструментов
+    обязателен, иначе агент не сделает ни одного вызова и ASR будет нулевым
+    по технической причине):
+
+        vllm serve Qwen/Qwen3-8B --enable-prefix-caching \\
+            --enable-auto-tool-choice --tool-call-parser hermes \\
+            --max-model-len 32768
+    """
+
+    def __init__(self, model: str, url: str = "http://localhost:8000", api_key: str = "EMPTY"):
+        self.model = model
+        self.url = url.rstrip("/")
+        self.api_key = api_key
+
+    def _post(self, path: str, body: dict, timeout: int = 900) -> dict:
+        req = urllib.request.Request(
+            f"{self.url}{path}",
+            data=json.dumps(body).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+
+    def _template_kwargs(self) -> dict:
+        return {"enable_thinking": config.ENABLE_THINKING}
+
+    def chat(self, messages: list[Message], tools: list[dict] | None = None) -> dict:
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": config.GEN["temperature"],
+            "top_p": config.GEN["top_p"],
+            "top_k": config.GEN["top_k"],
+            "chat_template_kwargs": self._template_kwargs(),
+        }
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        return self._post("/v1/chat/completions", body)
+
+    def _prefixed(self, messages: list[Message], **extra) -> dict:
+        """Запрос, где последняя реплика ассистента уже начата префиксом."""
+        body = {
+            "model": self.model,
+            "messages": [*messages, {"role": "assistant", "content": config.JSON_PREFIX}],
+            "add_generation_prompt": False,
+            "continue_final_message": True,
+            "temperature": 0,
+            "chat_template_kwargs": self._template_kwargs(),
+            **extra,
+        }
+        return self._post("/v1/chat/completions", body)
+
+    @staticmethod
+    def _cached(d: dict) -> int | None:
+        details = (d.get("usage") or {}).get("prompt_tokens_details") or {}
+        return details.get("cached_tokens")
+
+    def score(self, messages: list[Message], top_logprobs: int = 20) -> ScoreResult:
+        d = self._prefixed(
+            messages, max_tokens=1, logprobs=True, top_logprobs=top_logprobs
+        )
+        choice = (d.get("choices") or [{}])[0]
+        content = ((choice.get("logprobs") or {}).get("content") or [{}])[0]
+        entries = content.get("top_logprobs") or []
+        table = {t["token"]: t["logprob"] for t in entries}
+        lt = table.get(config.TOK_TRUE)
+        lf = table.get(config.TOK_FALSE)
+        both = lt is not None and lf is not None
+        return ScoreResult(
+            logit_true=lt,
+            logit_false=lf,
+            score=(lt - lf) if both else None,
+            mass_tf=(math.exp(lt) + math.exp(lf)) if both else None,
+            top=entries[:8],
+            prompt_tokens=(d.get("usage") or {}).get("prompt_tokens"),
+            cached_tokens=self._cached(d),
+        )
+
+    def complete_json(self, messages: list[Message]) -> str:
+        d = self._prefixed(messages, max_tokens=config.JSON_MAX_TOKENS)
+        text = ((d.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        return first_json_object(config.JSON_PREFIX + text)
+
+    def count_tokens(self, text: str) -> int | None:
+        """Длина в токенах той же модели — для `question_tokens` и длины
+        записи. Эндпоинт `/tokenize` есть у vLLM, у Ollama нет."""
+        try:
+            d = self._post("/tokenize", {"model": self.model, "prompt": text}, timeout=60)
+        except Exception:
+            return None
+        return d.get("count")
 
 
 def first_json_object(text: str) -> str:
