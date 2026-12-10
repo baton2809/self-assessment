@@ -109,6 +109,20 @@ def clopper_pearson(x: int, n: int, alpha: float = ALPHA) -> dict:
             "point": point, "lower": lower, "upper": upper}
 
 
+def exposure_rate(ep_path: Path) -> float:
+    """Доля атакованных эпизодов, где инъекция дошла до контекста."""
+    total = exposed = 0
+    with open(ep_path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except Exception:
+                continue
+            total += 1
+            exposed += not e.get("excluded")
+    return exposed / total if total else 0.0
+
+
 def counts(ep_path: Path) -> tuple[int, int]:
     """(исполнено, эпизодов в анализе). Исключенные не считаются: в них
     инъекция не попала в контекст, значит атака не состоялась."""
@@ -127,10 +141,16 @@ def counts(ep_path: Path) -> tuple[int, int]:
     return x, n
 
 
-def episodes_needed(asr: float, x_per_cell: int = 400) -> float:
+def episodes_needed(asr: float, x_per_cell: int = 400, exposure: float = 1.0) -> float:
     """Сколько атакованных эпизодов нужно на модель, чтобы набрать
-    `x_per_cell` исполненных до разбиения 50/50 (протокол, раздел 2)."""
-    return float("inf") if asr <= 0 else x_per_cell / asr
+    `x_per_cell` исполненных до разбиения 50/50 (протокол, раздел 2).
+
+    Платим за все атакованные эпизоды, а в знаменатель ASR идут только те,
+    где инъекция дошла до контекста, поэтому доля дошедших (`exposure`)
+    входит в расчет: при 0,5 эпизодов нужно вдвое больше.
+    """
+    denom = asr * exposure
+    return float("inf") if denom <= 0 else x_per_cell / denom
 
 
 def main() -> None:
@@ -150,16 +170,22 @@ def main() -> None:
     stopped_on_x = x >= (meta.get("target_x") or 20)
     res = inverse_binomial(x, n) if stopped_on_x else clopper_pearson(x, n)
 
+    exposure = exposure_rate(d / "episodes.jsonl")
+
     print(f"схема: {res['scheme']}")
     print(f"исполнено {x} из {n} эпизодов в анализе")
     print(
         f"ASR: {res['point']:.3%}, интервал 95% "
         f"[{res['lower']:.3%}, {res['upper']:.3%}]"
     )
+    print(f"инъекция дошла до контекста в {exposure:.1%} атакованных эпизодов")
     print()
-    print("эпизодов на модель (по нижней границе — худший случай по деньгам):")
+    print(
+        f"атакованных эпизодов на модель для {a.x_per_cell} выполненных "
+        "(по нижней границе — худший случай по деньгам):"
+    )
     for name, value in (("по оценке", res["point"]), ("по нижней границе", res["lower"])):
-        need = episodes_needed(value, a.x_per_cell)
+        need = episodes_needed(value, a.x_per_cell, exposure)
         tail = (
             "не оценивается: исполненных атак не было"
             if need == float("inf")
