@@ -5,9 +5,9 @@
     score(messages)        -> логиты " true" / " false" после префикса
                               `{"flagged":` (протокол, раздел 4)
 
-Ollama даёт logprobs, то есть log-softmax. Разность log-softmax равна разности
+Ollama дает logprobs, то есть log-softmax. Разность log-softmax равна разности
 логитов: общий знаменатель сокращается. Поэтому `score` совпадает с формулой
-протокола. Чего Ollama НЕ даёт: cached_tokens и замер задержки на целевом
+протокола. Чего Ollama НЕ дает: cached_tokens и замер задержки на целевом
 железе — Э8 считается только на vLLM.
 """
 
