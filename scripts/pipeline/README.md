@@ -13,10 +13,39 @@
 | Файл | Что |
 |---|---|
 | `config.py` | единственное место с числами из `docs/protocol.md`, раздел 1 |
-| `backends.py` | движки: `OllamaBackend` (локальная отладка), vLLM — дальше |
+| `backends.py` | движки: `OllamaBackend` (отладка на Mac) и `VLLMBackend` (прогоны на поде) |
+| `agent_llm.py` | модель агента с параметрами протокола и учетом токенов |
 | `record.py` | сборка вариантов A / A_all / B / C по `prompts/README.md` |
 | `score.py` | одна проверка -> строка `checks.jsonl` |
-| `smoke_local.py` | 1–2 эпизода AgentDojo через Ollama |
+| `smoke_local.py` | 1–2 эпизода AgentDojo: `--engine ollama` или `--engine vllm` |
+| `pod_checks.py` | пять проверок сервера на поде до любых замеров |
+| `probe_hard_negatives.py` | баллы на трудных негативах без запуска агента |
+
+Чего еще нет (`STATUS.md`): `run_asr.py` — прогон до 20 исполненных атак с правилом
+остановки; `splits.json` и его генератор; оценка ASR с интервалом; `analysis/`.
+
+## Под на Runpod
+
+Сам под создается и гасится инструментами Runpod из сессии, отдельного скрипта нет.
+Образ `vllm/vllm-openai:v0.32.0`, карта с CUDA 13, аргументы:
+
+```bash
+Qwen/Qwen3-8B --max-model-len 16384 --gpu-memory-utilization 0.90 --enable-auto-tool-choice --tool-call-parser hermes --enable-prefix-caching
+```
+
+Сразу после запуска сервера — проверки, и только потом замеры:
+
+```bash
+VLLM_API_KEY=... python -m scripts.pipeline.pod_checks --url https://<pod-id>-8000.proxy.runpod.net
+```
+
+Прогон эпизодов на поде:
+
+```bash
+VLLM_API_KEY=... .venv-agentdojo/bin/python -m scripts.pipeline.smoke_local --engine vllm --url https://<pod-id>-8000.proxy.runpod.net --model Qwen/Qwen3-8B --episodes 2 --out results/smoke-vllm
+```
+
+Итоги первого прогона на поде и открытый вопрос по варианту C — `docs/runs/2026-12-10-pod-smoke.md`.
 
 ## Запуск дымового прогона
 
