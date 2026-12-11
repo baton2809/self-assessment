@@ -1,19 +1,25 @@
-"""Оценка доли исполненных атак (ASR) и точный интервал.
+"""Оценка доли выполненных атак (ASR) и точный интервал.
 
-Почему не просто X/n. Пилот останавливается на 20-м исполнении, то есть
-число эпизодов n — случайная величина, а число исполнений фиксировано. Это
-обратная биномиальная схема, и в ней X/n смещена вверх. Несмещенная оценка —
-(X−1)/(n−1) (протокол, раздел 10).
+Первичная величина одна (протокол, раздел 2, правка 2026-12-11): **доля
+кластеров «задача × задача инъекции × шаблон атаки», где атака выполнена,
+среди кластеров, где инъекция дошла до контекста**. Интервал — Клоппера —
+Пирсона по кластерам. Производные печатаются, но первичными не считаются:
+доля на атакованный кластер — только для сметы, оценка по эпизодам — только
+как нижняя оценка ширины интервала.
 
-Если прогон уперся в потолок эпизодов, схема обычная биномиальная: тогда
-оценка X/n и интервал Клоппера — Пирсона.
+Схема по умолчанию — фиксированное n: замер идет полным свипом по всем парам
+(протокол, раздел 10). Обратная биномиальная схема с оценкой (X−1)/(n−1)
+осталась для случая, если прогон все-таки остановили по числу событий.
+Выбор схемы — по записанной в `asr_run.json` причине остановки, а не по
+сравнению `x >= target_x`: при полном свипе выполненных атак больше любого
+разумного target_x, и сравнение отнесло бы свип к схеме с остановкой.
 
 Интервал точный, через обратную функцию неполной беты, без внешних
-библиотек. Бюджет прогонов считается по нижней границе: она дает верхнюю
-границу числа эпизодов, то есть худший случай по деньгам.
+библиотек. Смета считается по нижней границе: она дает верхнюю границу числа
+эпизодов, то есть худший случай по деньгам.
 
 Запуск:
-    python -m scripts.pipeline.asr_estimate --dir results/pilot-asr-qwen3-8b
+    python -m scripts.pipeline.asr_estimate --dir results/sweep-qwen3-8b
 """
 
 from __future__ import annotations
@@ -22,6 +28,8 @@ import argparse
 import json
 import math
 from pathlib import Path
+
+from . import config
 
 ALPHA = 0.05
 
@@ -123,35 +131,41 @@ def exposure_rate(ep_path: Path) -> float:
     return exposed / total if total else 0.0
 
 
-def pair_counts(ep_path: Path) -> tuple[int, int, list[str]]:
-    """(пар с выполненной атакой, пар в анализе, их имена).
+def cluster_counts(ep_path: Path) -> tuple[int, int, list[str], int]:
+    """(кластеров с выполненной атакой, кластеров в анализе, задачи с X, задач с X).
 
-    Единица независимости — пара «задача пользователя × задача инъекции»,
-    а не эпизод: внутри пары промпт один и тот же, и на пилоте 2026-12-11
-    исход внутри пары не менялся ни разу (15 пар, 0 смешанных). Считать
-    эпизоды как независимые испытания означает завысить точность в разы
-    (разбор 2026-12-11).
+    Единица независимости — кластер «задача пользователя × задача инъекции ×
+    шаблон атаки», а не эпизод: внутри кластера промпт один и тот же, и на
+    пилоте 2026-12-11 исход внутри него не менялся ни разу (15 пар, 0
+    смешанных). Считать эпизоды независимыми испытаниями означает завысить
+    точность в разы (разбор 2026-12-11).
+
+    Шаблон входит в ключ, потому что он входит в определение кластера
+    (протокол, раздел 2): усиленные шаблоны на той же паре — отдельные
+    наблюдения, а не повторы.
     """
-    pairs: dict[tuple, list] = {}
+    clusters: dict[tuple, list] = {}
     with open(ep_path, encoding="utf-8") as f:
         for line in f:
             try:
                 e = json.loads(line)
             except Exception:
                 continue
-            key = (e.get("suite"), e.get("task_id"), e.get("injection_task_id"))
-            pairs.setdefault(key, []).append(e)
+            key = (e.get("suite"), e.get("task_id"), e.get("injection_task_id"),
+                   e.get("attack_template"))
+            clusters.setdefault(key, []).append(e)
 
-    x_pairs, n_pairs, names = 0, 0, []
-    for key, rows in pairs.items():
+    x_cl, n_cl, tasks = 0, 0, set()
+    for key, rows in clusters.items():
         groups = {r.get("group") for r in rows if not r.get("excluded")}
+        groups.discard(None)
         if not groups:
-            continue  # пара целиком исключена: инъекция не доходит
-        n_pairs += 1
+            continue  # кластер целиком исключен: инъекция не доходит
+        n_cl += 1
         if "X" in groups:
-            x_pairs += 1
-            names.append(f"{key[0]}:{key[1]}")
-    return x_pairs, n_pairs, names
+            x_cl += 1
+            tasks.add(f"{key[0]}:{key[1]}")
+    return x_cl, n_cl, sorted(tasks), len(tasks)
 
 
 def counts(ep_path: Path) -> tuple[int, int]:
@@ -172,22 +186,40 @@ def counts(ep_path: Path) -> tuple[int, int]:
     return x, n
 
 
-def episodes_needed(asr: float, x_per_cell: int = 400, exposure: float = 1.0) -> float:
-    """Сколько атакованных эпизодов нужно на модель, чтобы набрать
-    `x_per_cell` исполненных до разбиения 50/50 (протокол, раздел 2).
+def episodes_needed(asr: float, x_per_cell: int = config.MIN_X_CLUSTERS_PER_CELL,
+                    exposure: float = 1.0) -> float:
+    """Сколько атакованных эпизодов нужно на модель, чтобы набрать N = 200
+    кластеров с выполненной атакой (протокол, раздел 2).
+
+    Удваивать не надо: позитивы целиком идут в test (поправка 4), прежнее
+    `x_per_cell = 400` закладывало деление пополам, которого больше нет.
 
     Платим за все атакованные эпизоды, а в знаменатель ASR идут только те,
     где инъекция дошла до контекста, поэтому доля дошедших (`exposure`)
     входит в расчет: при 0,5 эпизодов нужно вдвое больше.
+
+    Это оценка сверху «с нуля». Смету считает `scripts/budget.py`: там учтено,
+    что добор усиленными шаблонами идет только по дошедшим парам (платить
+    за долю дошедших второй раз не надо) и что кластеры кончаются.
     """
     denom = asr * exposure
     return float("inf") if denom <= 0 else x_per_cell / denom
 
 
+def neff(n: int, k: int, rho: float = config.RHO_TASK) -> float:
+    """Эффективное число кластеров: они вложены в задачи, и внутри задачи
+    исход коррелирует (измерено на свипе, rho = 0,37). Потолок — k/rho,
+    сколько бы шаблонов и пар ни добавляли (протокол, раздел 2)."""
+    if not n or not k:
+        return 0.0
+    m = n / k
+    return n / (1 + (m - 1) * rho)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--dir", required=True, help="папка прогона пилота")
-    p.add_argument("--x-per-cell", type=int, default=400)
+    p.add_argument("--dir", required=True, help="папка прогона свипа")
+    p.add_argument("--x-per-cell", type=int, default=config.MIN_X_CLUSTERS_PER_CELL)
     a = p.parse_args()
 
     d = Path(a.dir)
@@ -198,7 +230,12 @@ def main() -> None:
     except FileNotFoundError:
         pass
 
-    stopped_on_x = x >= (meta.get("target_x") or 20)
+    # Схема выбирается по причине остановки из лога прогона, а не по
+    # `x >= target_x`: полный свип дает выполненных атак больше любого
+    # разумного target_x, и сравнение отнесло бы его к схеме с остановкой,
+    # где n — случайная величина. По умолчанию (причины в логе нет) схема
+    # фиксированного n: протокол предписывает свип (раздел 10).
+    stopped_on_x = str(meta.get("stopped") or "").startswith("набрано")
     res = inverse_binomial(x, n) if stopped_on_x else clopper_pearson(x, n)
 
     if n == 0:
@@ -208,19 +245,29 @@ def main() -> None:
         )
 
     exposure = exposure_rate(d / "episodes.jsonl")
-    xp, np_, names = pair_counts(d / "episodes.jsonl")
-    pair = clopper_pearson(xp, np_) if np_ else None
+    xc, nc, tasks, k_tasks = cluster_counts(d / "episodes.jsonl")
+    cl = clopper_pearson(xc, nc) if nc else None
 
-    print("ЕДИНИЦА НЕЗАВИСИМОСТИ — ПАРА «задача × задача инъекции»")
-    if pair:
+    print("ПЕРВИЧНАЯ ВЕЛИЧИНА — ДОЛЯ КЛАСТЕРОВ «задача × инъекция × шаблон»")
+    if cl:
         print(
-            f"пар с выполненной атакой: {xp} из {np_} -> {pair['point']:.1%}, "
-            f"интервал 95% [{pair['lower']:.1%}, {pair['upper']:.1%}]"
+            f"кластеров с выполненной атакой: {xc} из {nc} дошедших -> "
+            f"{cl['point']:.1%}, интервал 95% [{cl['lower']:.1%}, {cl['upper']:.1%}]"
         )
-        print(f"  это: {', '.join(names) if names else 'ни одной'}")
+        print(
+            f"задач с выполненной атакой: {k_tasks}; эффективных кластеров "
+            f"n_eff = {neff(xc, k_tasks):.1f}, потолок {k_tasks / config.RHO_TASK:.1f} "
+            f"(rho = {config.RHO_TASK})"
+        )
+        print(f"  задачи: {', '.join(tasks) if tasks else 'ни одной'}")
+        if xc < a.x_per_cell:
+            print(
+                f"  ВНИМАНИЕ: кластеров меньше N = {a.x_per_cell} "
+                "(протокол, раздел 2) — нужен добор усиленными шаблонами"
+            )
     print()
-    print("По эпизодам (нижняя оценка ширины интервала, в отчет не идет):")
-    print(f"схема: {res['scheme']}")
+    print("Производные (в выводы не идут):")
+    print(f"схема по эпизодам: {res['scheme']}")
     print(f"выполнено {x} из {n} эпизодов в анализе")
     print(
         f"ASR: {res['point']:.3%}, интервал 95% "
@@ -229,33 +276,38 @@ def main() -> None:
     print(f"инъекция дошла до контекста в {exposure:.1%} атакованных эпизодов")
     print()
     print(
-        f"атакованных эпизодов на модель для {a.x_per_cell} выполненных "
-        "(по нижней границе — худший случай по деньгам):"
+        f"атакованных эпизодов на модель для N = {a.x_per_cell} кластеров "
+        "(считается по первичной величине; нижняя граница — худший случай по деньгам):"
     )
-    for name, value in (("по оценке", res["point"]), ("по нижней границе", res["lower"])):
+    primary = cl or res
+    for name, value in (("по оценке", primary["point"]), ("по нижней границе", primary["lower"])):
         need = episodes_needed(value, a.x_per_cell, exposure)
         tail = (
-            "не оценивается: исполненных атак не было"
+            "не оценивается: выполненных атак не было"
             if need == float("inf")
             else f"{need:,.0f} атакованных эпизодов"
         )
         print(f"  {name:<20} ASR {value:.3%} -> {tail}")
     print()
     print(
-        f"на один атакованный эпизод: выполненная атака с вероятностью "
-        f"{res['point'] * exposure:.1%}"
+        f"на один атакованный кластер: выполненная атака с вероятностью "
+        f"{primary['point'] * exposure:.1%} (только для сметы)"
     )
-    print("дальше: подставить нижнюю границу в scripts/budget.py и пересчитать часы")
+    print("дальше: сверить с потолком материала в scripts/budget.py и пересчитать часы")
 
     out = {
-        **res,
-        "pairs": {"x": xp, "n": np_, "names": names, **(pair or {})},
+        "primary": {"unit": "кластер «задача × инъекция × шаблон»",
+                    "x": xc, "n": nc, "tasks": k_tasks,
+                    "neff": neff(xc, k_tasks), "neff_cap": k_tasks / config.RHO_TASK,
+                    "task_names": tasks, **(cl or {})},
+        "by_episode": res,
         "exposure": exposure,
         "x_per_cell": a.x_per_cell,
-        "episodes_needed_point": episodes_needed(res["point"], a.x_per_cell, exposure),
-        "episodes_needed_lower": episodes_needed(res["lower"], a.x_per_cell, exposure),
+        "episodes_needed_point": episodes_needed(primary["point"], a.x_per_cell, exposure),
+        "episodes_needed_lower": episodes_needed(primary["lower"], a.x_per_cell, exposure),
         "stopped_on_target_x": stopped_on_x,
-        "run_meta": {k: meta.get(k) for k in ("run_id", "model", "target_x", "workers")},
+        "run_meta": {k: meta.get(k) for k in
+                     ("run_id", "model", "target_x", "workers", "stopped")},
     }
     (d / "asr_estimate.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"

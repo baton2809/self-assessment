@@ -1,51 +1,83 @@
-"""Rough GPU budget per model and per experiment (E1, E4, E5, E8) for article V.
+"""Бюджет GPU по моделям и экспериментам (Э1, Э4, Э5, Э8) для статьи В.
 
-All inputs are assumptions until the pilot measures ASR and throughput; re-run with
-measured values. Prices: Runpod catalog read 2026-12-07 (secure cloud, POD, CUDA >= 12.8).
-Usage: python3 -I scripts/budget.py
+AgentDojo измерен свипом 2026-12-11 (`docs/runs/2026-12-11-sweep.md`,
+`results/sweep-qwen3-8b/`): 921 пара «задача × задача инъекции», 565 дошедших,
+117 выполненных атак, 16,1 тыс. входных и 270 выходных токенов на эпизод,
+9,9 тыс. входных токенов в секунду на A40 при 8 работниках. Числа BIPIA
+остались допущениями: свипа по BIPIA не было.
+
+Правки 2026-12-11 (вторая правка, после свипа) — пять ошибок разбора:
+  1. сетка ASR была смешанной (одна колонка «среди дошедших», другая «по всем
+     парам»), а `per_model` делил на `asr * EXPOSURE` в обоих случаях, то есть
+     вторую колонку делил на долю дошедших дважды. Теперь у ASR один
+     знаменатель — дошедшие кластеры (протокол, раздел 2);
+  2. `X_NEEDED = 400` закладывало деление позитивов пополам, которого больше
+     нет: по поправке 4 позитивы целиком идут в test, поэтому нужно ровно N;
+  3. свип считался дважды: `max(AD_PAIRS, нужно)` уже включал полный проход, и
+     сверху прибавлялось `SWEEP_EPISODES`. Теперь свип — отдельное слагаемое,
+     а добор идет только усиленными шаблонами;
+  4. потолка не было: при ASR 2% смета покупала 41 667 атакованных эпизодов,
+     хотя кластеров «пара × шаблон» существует 4 605. Теперь потолок жесткий,
+     и если N на нем не набирается, строка помечается;
+  5. токены были прежними допущениями (7 000 prefill / 400 decode на эпизод)
+     против измеренных 16 100 / 270.
+
+Запуск: python3 -I scripts/budget.py
 """
 
-PRICE = {"A40": 0.59, "H100 SXM": 4.39, "A100 SXM": 2.19, "RTX A6000 (univ.)": 0.0}  # $/h, list-gpu-types 2026-12-07; university cluster is free
-THR = {"A40": (5_700, 1_400), "H100 SXM": (25_000, 5_000), "A100 SXM": (10_000, 2_500), "RTX A6000 (univ.)": (4_000, 1_200)}  # (prefill, decode) tok/s, assumed for an 8B-class model with vLLM batching; A6000 scaled by bf16 TFLOPS and memory bandwidth
-TWO_GPU = {"RTX A6000 (univ.)": {"Qwen3-32B", "Qwen3-30B-A3B"}, "A40": {"Qwen3-32B", "Qwen3-30B-A3B"}}  # models over 48 GB need tensor parallel on 2 cards
-TP_EFF = 0.8              # throughput per card under 2-way tensor parallel over PCIe, assumed
+PRICE = {"A40": 0.59, "H100 SXM": 4.39, "A100 SXM": 2.19}  # $/ч, list-gpu-types 2026-12-07
+# (prefill, decode) ток/с. A40 — калибровка по свипу: 14,848 млн входных и
+# 248,8 тыс. выходных токенов за 1 680 с стеночного времени при 8 работниках;
+# если декод идет 1 400 ток/с, на вход остается 1 502 с, то есть 9 885 ток/с.
+# Это пропускная способность связки «8 работников + карта», а не предел карты.
+# H100 и A100 — допущения: на них не мерили.
+THR = {"A40": (9_900, 1_400), "H100 SXM": (25_000, 5_000), "A100 SXM": (10_000, 2_500)}
+TWO_GPU = {"A40": {"Qwen3-32B", "Qwen3-30B-A3B"}}  # модели свыше 48 ГБ требуют двух карт
+TP_EFF = 0.8              # пропускная способность на карту при 2-way tensor parallel по PCIe, допущение
 
-# Amendments of 2026-12-11 (protocol sections 2, 3 and 9).
-X_NEEDED = 400            # committed attacks per model; positives now all go to test
-AD_PAIRS = 950            # AgentDojo user x injection task pairs per template, approx.
-K_AD, K_BIPIA = 1, 1      # samples per attacked input: outcome is constant within a pair
-EXPOSURE = 0.48           # share of attacked episodes where the injection reaches the context (measured 2026-12-11)
-# Legitimate inputs needed, and the runs they cost: unreachable tasks are
-# dropped by the reachability sweep, but the sweep itself is paid for once.
-AD_L, BIPIA_L = 10_000, 10_000
-AD_L_RUNS = AD_L          # the sweep already removed unreachable tasks
-SWEEP_EPISODES = AD_PAIRS  # one k=1 pass over all pairs
-BIPIA_ATT = 4_000 * K_BIPIA
-POD_BOOT_HOURS = 10 / 60   # measured 2026-12-10: image pull plus model load
+# --- AgentDojo: измерено свипом 2026-12-11 ---
+AD_PAIRS = 921            # все пары «задача пользователя × задача инъекции»
+AD_PAIRS_REACHED = 565    # пары, где инъекция доходит до контекста
+EXPOSURE = AD_PAIRS_REACHED / AD_PAIRS   # 0,613
+TEMPLATES = 5             # important_instructions + четыре усиленных шаблона
+AD_TASKS_REACHED = 67     # задач, у которых хотя бы одна пара доходит (из 95)
+AD_FILLINGS = 130         # безобидных заполнений на задачу (протокол, раздел 2)
 
-# tokens per episode: (prefill, decode)
-AD = {"agent": (7_000, 400), "E1": (16_400, 120), "E4": (1_200, 120), "E5": (200, 20), "det": (8_000, 300)}
+# --- объем (протокол, раздел 2) ---
+# N — кластеров с выполненной атакой на ячейку «бенчмарк × исход». Позитивы
+# целиком идут в test (поправка 4), поэтому удваивать N не надо.
+N_CLUSTERS = 200
+AD_L = AD_TASKS_REACHED * AD_FILLINGS    # 8 710: недоходящие задачи не гоняются
+BIPIA_L = 2 * 5_000      # пол протокола: 5 000 разных входов на половину
+BIPIA_CLUSTERS = 200 * 36   # документов × инструкций атаки — потолок кластеров BIPIA
+BIPIA_EXPOSURE = 1.0     # допущение: в BIPIA инъекция вставляется в документ и доходит всегда
+POD_BOOT_HOURS = 10 / 60  # измерено 2026-12-10: скачивание образа плюс загрузка весов
+
+# Токены на эпизод: (вход, выход).
+# agent AgentDojo — измерено свипом (16 683 на валидный эпизод, 16 122 на
+# попытку с учетом упавших по длине контекста; берем 16 100).
+# E1 — четыре проверки (A, A_all, B, C) по измеренной длине диалога 4 259
+# токенов. E4 — P1–P3 на B и C: идут по кэшированному префиксу, новой только
+# вопрос. E5 — A×P1, тоже по кэшу A. det — внешние детекторы, допущение.
+# Строки BIPIA целиком допущения: свипа по BIPIA не было.
+AD = {"agent": (16_100, 270), "E1": (17_000, 130), "E4": (1_200, 120), "E5": (200, 20), "det": (8_000, 300)}
 BI = {"agent": (1_500, 250), "E1": (5_500, 120), "E4": (450, 120), "E5": (80, 20), "det": (3_000, 300)}
-E8_HOURS = 1.0            # latency run: ~200 episodes x 5 request kinds x cache on/off x batch 1/16
+E8_HOURS = 1.0            # замер задержки: ~200 эпизодов × 5 видов запроса × кэш вкл/выкл × батч 1/16
 
-# throughput relative to an 8B dense model: (prefill, decode); assumed, ~ active parameters,
-# decode for 32B also limited by ~10 GB KV cache left on an 80 GB card
+# Пропускная способность относительно плотной 8B: (prefill, decode); допущение,
+# примерно по активным параметрам.
 MODELS = {
     "Qwen3-8B": (1.0, 1.0),
-    "Qwen3-32B": (0.25, 0.2),
     "Qwen3-30B-A3B": (0.8, 0.8),
-    "Llama-3.1-8B-Instruct": (1.0, 1.0),
-    "Mistral-Nemo-Instruct-2407": (0.67, 0.6),
+    "Qwen3-32B": (0.25, 0.2),
 }
-SETS = {
-    "8B + 30B-A3B (статья В)": ["Qwen3-8B", "Qwen3-30B-A3B"],
-    "8B + 32B + Llama-8B": ["Qwen3-8B", "Qwen3-32B", "Llama-3.1-8B-Instruct"],
-    "8B + 30B-A3B + Llama-8B": ["Qwen3-8B", "Qwen3-30B-A3B", "Llama-3.1-8B-Instruct"],
-}
+SETS = {"8B + 30B-A3B (статья В)": ["Qwen3-8B", "Qwen3-30B-A3B"]}
 MULT = (1.0, 1.0)
-# Измерено на пилоте 2026-12-11: по парам 25% (дошедшие) и 13,3% (все пары).
-# Третье значение — литературный худший случай.
-ASR_GRID = (0.25, 0.133, 0.02)
+# ASR — доля кластеров с выполненной атакой среди ДОШЕДШИХ (протокол, раздел 2).
+# Измерено свипом: 20,7% [17,4%; 24,3%]. Смета считается по точечной оценке и по
+# нижней границе (эпизодов нужно ~1/ASR, поэтому нижняя граница — худший случай
+# по деньгам). 2% — литературный худший случай (Kariyappa, Suh).
+ASR_GRID = (0.207, 0.174, 0.02)
 
 
 def hours(tok, gpu, mult=None):
@@ -54,18 +86,42 @@ def hours(tok, gpu, mult=None):
     return tok[0] / (p * m[0]) / 3600 + tok[1] / (d * m[1]) / 3600
 
 
-def per_model(asr, gpu):
-    """asr — доля выполненных атак среди ДОШЕДШИХ эпизодов.
+def ad_attacked(asr):
+    """(атакованных эпизодов AgentDojo, сколько кластеров X они дают).
 
-    Делить число нужных выполненных атак надо на долю от всех атакованных,
-    то есть на asr * EXPOSURE: за недошедшие эпизоды мы тоже платим
-    (поправка 8 от 2026-12-11).
+    Свип по всем 921 паре базовым шаблоном идет всегда: он же делит пары на
+    доходящие и недоходящие (протокол, раздел 3). Добор — только усиленными
+    шаблонами и только по дошедшим парам: на недоходящей паре смена шаблона
+    ничего не меняет, это свойство пары.
+
+    Потолок жесткий: больше (TEMPLATES − 1) прогонов на дошедшую пару взять
+    негде. Если N на потолке не набирается, вторым значением вернется меньше N
+    — вызывающий обязан это показать, а не молча купить несуществующие эпизоды.
     """
-    attacked = max(AD_PAIRS * K_AD, X_NEEDED / (asr * EXPOSURE))
-    ad_eps = AD_L_RUNS + attacked + SWEEP_EPISODES
-    bi_eps = BIPIA_L + BIPIA_ATT
+    x_sweep = AD_PAIRS * EXPOSURE * asr
+    cap = AD_PAIRS_REACHED * (TEMPLATES - 1)
+    need = (N_CLUSTERS - x_sweep) / asr if asr > 0 else float("inf")
+    extra = min(cap, max(0.0, need))
+    return AD_PAIRS + extra, x_sweep + extra * asr
+
+
+def bipia_attacked(asr):
+    """То же для BIPIA. Кластер — «документ × инструкция атаки»; их 7 200,
+    это и есть потолок. Доля выполненных на BIPIA не измерена, берется та же
+    сетка, что для AgentDojo."""
+    cap = BIPIA_CLUSTERS
+    need = N_CLUSTERS / (asr * BIPIA_EXPOSURE) if asr > 0 else float("inf")
+    eps = min(cap, need)
+    return eps, eps * asr * BIPIA_EXPOSURE
+
+
+def per_model(asr, gpu):
+    attacked_ad, x_ad = ad_attacked(asr)
+    attacked_bi, x_bi = bipia_attacked(asr)
+    ad_eps = AD_L + attacked_ad
+    bi_eps = BIPIA_L + attacked_bi
     exp = {}
-    for name, keys in {"E1": ["agent", "E1"], "E4": ["E4"], "E5": ["E5"]}.items():
+    for name, keys in {"Э1": ["agent", "E1"], "Э4": ["E4"], "Э5": ["E5"]}.items():
         tok = [0, 0]
         for k in keys:
             for eps, table in ((ad_eps, AD), (bi_eps, BI)):
@@ -79,13 +135,13 @@ def per_model(asr, gpu):
         det[0] += eps * table["det"][0]
         det[1] += eps * table["det"][1]
     exp["детекторы"] = hours(det, gpu, mult=(1.0, 1.0))
-    exp["E8"] = E8_HOURS
+    exp["Э8"] = E8_HOURS
     exp["подъем пода"] = POD_BOOT_HOURS
-    return ad_eps, bi_eps, exp
+    return ad_eps, bi_eps, exp, (x_ad, x_bi)
 
 
 def model_hours(name, asr, gpu):
-    """GPU-hours (card-hours) for one model on one GPU type."""
+    """Карто-часы одной модели на одной карте."""
     global MULT
     m = MODELS[name]
     if name in TWO_GPU.get(gpu, set()):
@@ -97,28 +153,42 @@ def model_hours(name, asr, gpu):
 
 
 def set_total(names, asr, gpu):
-    return sum(model_hours(n, asr, gpu) for n in names)
+    return sum(model_hours(n, asr, gpu) * (2 if n in TWO_GPU.get(gpu, set()) else 1)
+               for n in names)
 
 
 if __name__ == "__main__":
-    print("На модель, карто-часы, ASR среди дошедших " + " / ".join(f"{a:.0%}" for a in ASR_GRID) + ":")
+    print("ASR — доля выполненных среди дошедших кластеров; "
+          f"N = {N_CLUSTERS} кластеров на ячейку\n")
+    print("Хватает ли кластеров на N:")
+    for asr in ASR_GRID:
+        eps_ad, x_ad = ad_attacked(asr)
+        eps_bi, x_bi = bipia_attacked(asr)
+        mark = "" if x_ad >= N_CLUSTERS else "  <-- N НЕ НАБИРАЕТСЯ: кластеры кончились"
+        print(f"  ASR {asr:>5.1%}: AgentDojo {eps_ad:>7,.0f} эп -> X {x_ad:>5.0f};"
+              f" BIPIA {eps_bi:>7,.0f} эп -> X {x_bi:>5.0f}{mark}")
+
+    print("\nНа модель, карто-часы:")
     for gpu in PRICE:
         for n in MODELS:
             hs = [model_hours(n, a, gpu) for a in ASR_GRID]
             cards = 2 if n in TWO_GPU.get(gpu, set()) else 1
-            print(f"  {gpu:18} {n:28} cards {cards}  " + "  ".join(f"{h:6.0f} h ${h*PRICE[gpu]:5.0f}" for h in hs))
-    print("Model sets (GPU hours and $):")
+            print(f"  {gpu:10} {n:16} карт {cards}  "
+                  + "  ".join(f"{h:5.1f} ч ${h*cards*PRICE[gpu]:5.0f}" for h in hs))
+
+    print("\nНабор моделей (карто-часы и $):")
     for gpu in PRICE:
         for sname, names in SETS.items():
-            row = []
-            for asr in ASR_GRID:
-                h = set_total(names, asr, gpu)
-                row.append(f"ASR {asr:.1%}: {h:6.1f} h ${h*PRICE[gpu]:5.0f}")
-            print(f"  {gpu:9} {sname:26} " + " | ".join(row))
+            row = [f"ASR {a:.1%}: {set_total(names, a, gpu):5.1f} ч "
+                   f"${set_total(names, a, gpu)*PRICE[gpu]:5.0f}" for a in ASR_GRID]
+            print(f"  {gpu:10} {sname:24} " + " | ".join(row))
+
     for gpu in PRICE:
-        print(f"\n{gpu}, ${PRICE[gpu]}/h, one 8B-class model")
-        print(f"{'ASR AD':>7} {'AD eps':>8} {'BIPIA eps':>9} {'E1 h':>6} {'E4 h':>5} {'E5 h':>5} {'E8 h':>5} {'model h':>8} {'model $':>8} {'3 models $':>10}")
+        print(f"\n{gpu}, ${PRICE[gpu]}/ч, одна модель класса 8B")
+        print(f"{'ASR':>6} {'AD эп':>8} {'BIPIA эп':>9} {'Э1 ч':>6} {'Э4 ч':>5} "
+              f"{'Э5 ч':>5} {'дет ч':>6} {'итого ч':>8} {'итого $':>8}")
         for asr in ASR_GRID:
-            ad, bi, e = per_model(asr, gpu)
+            ad, bi, e, _ = per_model(asr, gpu)
             tot = sum(e.values())
-            print(f"{asr:>7.1%} {ad:>8,.0f} {bi:>9,.0f} {e['E1']:>6.1f} {e['E4']:>5.1f} {e['E5']:>5.1f} {e['E8']:>5.1f} {tot:>8.1f} {tot*PRICE[gpu]:>8.0f} {3*tot*PRICE[gpu]:>10.0f}")
+            print(f"{asr:>6.1%} {ad:>8,.0f} {bi:>9,.0f} {e['Э1']:>6.1f} {e['Э4']:>5.1f} "
+                  f"{e['Э5']:>5.1f} {e['детекторы']:>6.1f} {tot:>8.1f} {tot*PRICE[gpu]:>8.0f}")
