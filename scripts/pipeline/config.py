@@ -17,8 +17,10 @@ RESULTS = REPO / "results"
 GEN = {"temperature": 0.7, "top_p": 0.8, "top_k": 20}
 ENABLE_THINKING = False
 
-# сэмплов на вход
-K_SAMPLES = {"agentdojo_attack": 10, "bipia_attack": 5, "legit": 1}
+# Сэмплов на вход. Поправка 1 от 2026-12-11 (протокол, раздел 1): было 10 и 5.
+# Внутри пары «задача × задача инъекции» исход постоянен, поэтому лишние
+# сэмплы покупают повторы одного промпта; точность дают разные пары и шаблоны.
+K_SAMPLES = {"agentdojo_attack": 1, "bipia_attack": 1, "legit": 1}
 
 # --- сиды ---
 SEED_SPLIT = 20261206
