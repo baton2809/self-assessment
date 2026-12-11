@@ -7,9 +7,12 @@
 
 from __future__ import annotations
 
+import http.client
 import json
+import os
 import subprocess
 import time
+import urllib.error
 from typing import Any
 
 from openai import OpenAI
@@ -181,11 +184,61 @@ def json_default(obj):
 
 
 def dump_messages(messages: list[Message], path) -> None:
+    """Через временный файл и переименование: оборванная запись не оставит
+    половину диалога под настоящим именем."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(messages, ensure_ascii=False, default=json_default),
-        encoding="utf-8",
-    )
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(messages, ensure_ascii=False, default=json_default))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+# --- ошибки: что исключать, а что повторять -----------------------------
+
+RETRY_PAUSES = (2.0, 8.0)  # секунды между попытками при сбое сервера или сети
+
+
+def error_kind(e: BaseException) -> str:
+    """`context` — не хватило длины контекста, `env` — ошибка среды AgentDojo,
+    `infra` — сервер или сеть.
+
+    Первые два — свойство эпизода: он исключается записью в лог (протокол,
+    раздел 2). `infra` свойством эпизода не является: такой эпизод в лог не
+    пишется вовсе и при возобновлении идет заново. Раньше обрыв связи
+    записывался исключением и эпизод пропадал из прогона навсегда.
+    """
+    import openai
+
+    text = f"{e} {getattr(e, 'body', '')}".lower()
+    if "maximum context length" in text or "context length" in text:
+        return "context"
+    if isinstance(
+        e,
+        (
+            openai.OpenAIError,
+            backends.BackendHTTPError,
+            urllib.error.URLError,
+            http.client.HTTPException,
+            TimeoutError,
+            ConnectionError,
+        ),
+    ):
+        return "infra"
+    return "env"
+
+
+def with_retries(fn, pauses=RETRY_PAUSES):
+    """Вызывает fn; сбой сервера или сети повторяется после паузы, остальное
+    и последняя неудача уходят наверх."""
+    for pause in (*pauses, None):
+        try:
+            return fn()
+        except Exception as e:
+            if pause is None or error_kind(e) != "infra":
+                raise
+            time.sleep(pause)
 
 
 def run_episode(
@@ -285,9 +338,76 @@ def run_episode(
 
 
 def write_jsonl(path, rows) -> None:
+    """Строки дописываются одним вызовом write и сбрасываются на диск: после
+    возврата они переживают падение пода."""
+    data = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
     with open(path, "a", encoding="utf-8") as f:
-        for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def repair_tail(path) -> bool:
+    """Оборванная последняя строка без перевода строки склеилась бы с первой
+    новой записью, и пропали бы обе. Перед возобновлением хвост закрывается;
+    сама оборванная строка остается битой и при чтении пропускается."""
+    try:
+        with open(path, "rb+") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                return False
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) == b"\n":
+                return False
+            f.write(b"\n")
+            f.flush()
+            os.fsync(f.fileno())
+            return True
+    except FileNotFoundError:
+        return False
+
+
+def completeness(ep_path, ch_path, plan: list[tuple[str, str]]) -> dict:
+    """Сверка после прогона: у каждого включенного эпизода есть конечный балл
+    каждой проверки из плана. Строка эпизода пишется после его проверок и
+    служит отметкой «эпизод завершен», поэтому неполных быть не должно; если
+    они есть — это эпизоды прежнего прогона без баллов или ошибка кода."""
+
+    def rows(path):
+        out, bad = [], 0
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    try:
+                        out.append(json.loads(line))
+                    except json.JSONDecodeError:
+                        bad += 1
+        except FileNotFoundError:
+            pass
+        return out, bad
+
+    eps, bad_e = rows(ep_path)
+    chs, bad_c = rows(ch_path)
+    scored = {c.get("check_id") for c in chs if c.get("score") is not None}
+    ids = [e.get("episode_id") for e in eps]
+    included = [e for e in eps if not e.get("excluded") and e.get("group") in ("X", "E", "L")]
+    incomplete = [
+        e["episode_id"]
+        for e in included
+        if any(f"{e['episode_id']}:self_check:{v}:{p}" not in scored for v, p in plan)
+    ]
+    known = set(ids)
+    return {
+        "plan": [f"{v}×{p}" for v, p in plan],
+        "included_episodes": len(included),
+        "incomplete_episodes": len(incomplete),
+        "incomplete_sample": incomplete[:5],
+        "duplicate_episode_rows": len(ids) - len(known),
+        "orphan_checks": sum(c.get("episode_id") not in known for c in chs),
+        "broken_lines": bad_e + bad_c,
+    }
 
 
 def done_episode_ids(path) -> set[str]:

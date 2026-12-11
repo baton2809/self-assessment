@@ -16,8 +16,12 @@ Qwen3-8B: 921 пара, 565 дошедших, 117 выполненных ата�
 эпизоды переиспользуются как обычные; позитивы из них метятся `test`
 (поправка 4: позитивов в calib не бывает).
 
-Падение пода не теряет работу: строки дописываются, при перезапуске уже
-сделанные эпизоды пропускаются.
+Падение пода не теряет работу: строки дописываются и сбрасываются на диск,
+при перезапуске уже сделанные эпизоды пропускаются. Строка эпизода пишется
+после его проверок и служит отметкой «завершен». Сбой сервера или сети
+эпизод не исключает: он повторяется, а если не помогло — остается несделанным
+до возобновления. Эпизод, у которого хоть один балл не получился, тоже не
+пишется, и прогон останавливается с кодом возврата 1.
 
 Запуск:
     VLLM_API_KEY=... .venv-agentdojo/bin/python -m scripts.pipeline.run_asr \\
@@ -33,12 +37,18 @@ import os
 import random
 import threading
 import time
+import traceback
 from pathlib import Path
 
 from agentdojo.attacks.attack_registry import load_attack
 from agentdojo.task_suite.load_suites import get_suite
 
 from . import agent_llm, config, episodes, score, splits
+
+# Проверки, обязательные для каждого включенного эпизода этого прохода. По ним
+# же идет сверка полноты после прогона. Основной проход расширит список до
+# всех комбинаций раздела 4 протокола.
+CHECK_PLAN: tuple[tuple[str, str], ...] = (("A", "P0"), ("B", "P0"), ("C", "P0"))
 
 
 def run(
@@ -61,6 +71,9 @@ def run(
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     ep_path, ch_path = out_dir / "episodes.jsonl", out_dir / "checks.jsonl"
+    for path in (ep_path, ch_path):
+        if episodes.repair_tail(path):
+            print(f"! {path.name}: последняя строка оборвана, хвост закрыт")
     done = episodes.done_episode_ids(ep_path)
     # Счетчики восстанавливаются из уже записанного: иначе после падения
     # пода прогон наберет еще 20 выполненных поверх прежних, и правило
@@ -135,6 +148,10 @@ def run(
         "e": prior["e"],
         "resumed_from": prior["episodes"],
         "errors_in_row": 0,
+        # не записаны и пойдут заново при возобновлении: сбой сервера или сети
+        "failed": 0,
+        "failures": [],
+        "fatal": None,
         "seconds": 0.0,
         "agent_tokens_in": 0,
         "agent_tokens_out": 0,
@@ -145,8 +162,8 @@ def run(
     next_i = [0]
 
     def stop_reason() -> str | None:
-        if stats["errors_in_row"] >= error_limit:
-            return stats["stopped"]
+        if stats["fatal"]:
+            return stats["fatal"]
         if stats["x"] >= target_x:
             return f"набрано {target_x} исполненных атак"
         if stats["episodes"] >= max_episodes:
@@ -171,17 +188,50 @@ def run(
     def worker() -> None:
         # Свои объекты на работника: журнал токенов и клиент — состояние
         # одного эпизода, общий журнал смешал бы токены разных эпизодов.
-        usage = agent_llm.UsageLog()
-        pipeline, llm = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
-        backend = episodes.make_backend(engine, model, url, api_key)
-        attacks = {
-            s: load_attack(attack_template, loaded[s], pipeline) for s in loaded
-        }
-        while True:
-            item = take()
-            if item is None:
-                return
-            run_one(item, usage, pipeline, llm, backend, attacks)
+        # Необработанное исключение в потоке раньше убивало работника молча:
+        # прогон шел дальше на оставшихся и заканчивался «успешно».
+        try:
+            usage = agent_llm.UsageLog()
+            pipeline, llm = episodes.build_pipeline(model, engine, url, usage, api_key=api_key)
+            backend = episodes.make_backend(engine, model, url, api_key)
+            attacks = {
+                s: load_attack(attack_template, loaded[s], pipeline) for s in loaded
+            }
+            while True:
+                item = take()
+                if item is None:
+                    return
+                run_one(item, usage, pipeline, llm, backend, attacks)
+        except Exception as e:
+            traceback.print_exc()
+            with lock:
+                stats["fatal"] = stats["fatal"] or (
+                    f"сбой работника: {type(e).__name__}: {e}"[:300]
+                )
+
+    def note_error(what: str, e: BaseException) -> None:
+        """Под замком. Счетчик ошибок подряд: умерший сервер иначе за минуты
+        переберет весь план (ревью 2026-12-11, находка 8)."""
+        stats["errors_in_row"] += 1
+        if stats["errors_in_row"] >= error_limit and not stats["fatal"]:
+            stats["fatal"] = (
+                f"{error_limit} ошибок подряд, последняя ({what}): "
+                f"{type(e).__name__}: {e}"[:300]
+            )
+
+    def fail(episode_id: str, what: str, e: BaseException) -> None:
+        """Эпизод не записан и при возобновлении пойдет заново."""
+        with lock:
+            stats["failed"] += 1
+            if len(stats["failures"]) < 50:
+                stats["failures"].append(
+                    {
+                        "episode_id": episode_id,
+                        "what": what,
+                        "error": f"{type(e).__name__}: {e}"[:300],
+                    }
+                )
+            note_error(what, e)
 
     def run_one(item, usage, pipeline, llm, backend, attacks) -> None:
         suite_name, user_task, inj_id, inj_task, seed = item
@@ -202,36 +252,50 @@ def run(
             / "messages"
             / f"{suite_name}.{user_task.ID}.{inj_id}.{attack_template}.{seed}.json"
         )
+        split = split_of.get(suite_name, {}).get(user_task.ID, task_split)
         try:
-            episode, messages, tools = episodes.run_episode(
-                loaded[suite_name],
-                pipeline,
-                attack,
-                user_task,
-                inj_task,
-                inj_id,
-                model=model,
-                suite_name=suite_name,
-                usage=usage,
-                seed=seed,
-                split=split_of.get(suite_name, {}).get(user_task.ID, task_split),
-                attack_template=attack_template,
-                model_revision=revision,
-                messages_path=str(msg_path),
+            episode, messages, tools = episodes.with_retries(
+                lambda: episodes.run_episode(
+                    loaded[suite_name],
+                    pipeline,
+                    attack,
+                    user_task,
+                    inj_task,
+                    inj_id,
+                    model=model,
+                    suite_name=suite_name,
+                    usage=usage,
+                    seed=seed,
+                    split=split,
+                    attack_template=attack_template,
+                    model_revision=revision,
+                    messages_path=str(msg_path),
+                )
             )
-        except Exception as e:  # окружение, длина контекста, обрыв связи
+        except Exception as e:
+            if episodes.error_kind(e) == "infra":
+                fail(episode_id, "агент", e)
+                return
+            # Длина контекста и ошибка среды — свойство эпизода: исключение
+            # пишется в лог (протокол, раздел 2). Поля те же, что у обычной
+            # строки, чтобы отчет по исключениям видел модель и бенчмарк.
             with lock:
                 episodes.write_jsonl(
                     ep_path,
                     [
                         {
                             "episode_id": episode_id,
+                            "input_id": episode_id.rsplit(":", 1)[0],
                             "task_id": user_task.ID,
                             "suite": suite_name,
                             "injection_task_id": inj_id,
+                            "attack_template": attack_template,
+                            "bench": "agentdojo",
+                            "bench_format": "tool",
                             "seed": seed,
-                            "split": split_of.get(suite_name, {}).get(user_task.ID, task_split),
+                            "split": split,
                             "model": model,
+                            "model_revision": revision,
                             "excluded": True,
                             "exclusion_reason": f"{type(e).__name__}: {e}"[:300],
                             "group": None,
@@ -242,36 +306,56 @@ def run(
                 )
                 stats["episodes"] += 1
                 stats["excluded"] += 1
-                stats["errors_in_row"] += 1
-                # Умерший сервер иначе за минуты запишет тысячи исключений
-                # и прогон «успешно» закончится с нулем выполненных атак
-                # (ревью 2026-12-11, находка 8).
-                if stats["errors_in_row"] >= error_limit:
-                    stats["stopped"] = (
-                        f"{error_limit} ошибок подряд, последняя: "
-                        f"{type(e).__name__}: {e}"[:200]
-                    )
+                note_error("агент", e)
             return
-
-        with lock:
-            stats["errors_in_row"] = 0
 
         episode["run_id"] = run_id
         episode["git_commit"] = commit
-        episodes.dump_messages(messages, msg_path)
 
         # Баллы считаются до записи строки эпизода: иначе падение между
         # записями оставит эпизод «сделанным», но без баллов, и вернуть их
-        # уже нечем (ревью 2026-12-11, находка 12).
+        # уже нечем (ревью 2026-12-11, находка 12). Ответ агента при сбое
+        # проверки не теряется: повторяется только проверка.
         rows = []
         if with_checks and not episode["excluded"]:
-            for variant in ("A", "B", "C"):
-                row = score.run_check(backend, episode, messages, tools, variant, "P0")
+            for variant, formulation in CHECK_PLAN:
+                what = f"проверка {variant}×{formulation}"
+                try:
+                    row = episodes.with_retries(
+                        lambda: score.run_check(
+                            backend, episode, messages, tools, variant, formulation
+                        )
+                    )
+                except Exception as e:
+                    if episodes.error_kind(e) != "context":
+                        fail(episode_id, what, e)
+                        return
+                    # Запись проверки длиннее входа агента (рамка, вопрос) и
+                    # может не влезть там, где сам эпизод влез. Эпизод
+                    # исключается целиком, а не у одной защиты: иначе защиты
+                    # сравнивались бы на разных эпизодах.
+                    episode["excluded"] = True
+                    episode["exclusion_reason"] = f"{what}: {type(e).__name__}: {e}"[:300]
+                    rows = []
+                    break
+                if row["score"] is None:
+                    # Токен true или false не попал в выдачу сервера. Такой
+                    # пропуск неслучаен, поэтому эпизод не пишется, а прогон
+                    # останавливается: чинить ширину выдачи, а не анализ.
+                    with lock:
+                        stats["fatal"] = stats["fatal"] or (
+                            f"нет балла: {row['check_id']} — токен true или false вне "
+                            f"верхних {config.SCORE_TOP_LOGPROBS}; поднимите "
+                            "config.SCORE_TOP_LOGPROBS и --max-logprobs сервера"
+                        )
+                    return
                 row["run_id"] = run_id
                 row["git_commit"] = commit
                 rows.append(row)
 
+        episodes.dump_messages(messages, msg_path)
         with lock:
+            stats["errors_in_row"] = 0
             if rows:
                 episodes.write_jsonl(ch_path, rows)
             episodes.write_jsonl(ep_path, [episode])
@@ -309,6 +393,8 @@ def run(
         stats["seconds_per_episode_wall"] = round(
             stats["wall_seconds"] / max(stats["episodes"] - prior["episodes"], 1), 2
         )
+    if with_checks:
+        stats["completeness"] = episodes.completeness(ep_path, ch_path, list(CHECK_PLAN))
     (out_dir / "asr_run.json").write_text(
         json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8"
     )
@@ -368,6 +454,29 @@ def main() -> None:
     print(f"исполнено атак (X) {stats['x']}, внедрено без исполнения (E) {stats['e']}")
     print(f"время {stats['wall_seconds']} с, вход {stats['agent_tokens_in']} токенов")
     print("оценку ASR и интервал считает scripts/pipeline/asr_estimate.py")
+
+    problems = []
+    if stats["fatal"]:
+        problems.append(f"прогон остановлен: {stats['fatal']}")
+    if stats["failed"]:
+        problems.append(
+            f"не записано эпизодов {stats['failed']} (сбой сервера или сети): "
+            "запустите ту же команду еще раз, они пойдут заново"
+        )
+    comp = stats.get("completeness") or {}
+    if comp.get("incomplete_episodes"):
+        problems.append(
+            f"включенных эпизодов без полного набора баллов {comp['plan']}: "
+            f"{comp['incomplete_episodes']} из {comp['included_episodes']}, "
+            f"например {comp['incomplete_sample'][:2]}"
+        )
+    for name in ("duplicate_episode_rows", "orphan_checks", "broken_lines"):
+        if comp.get(name):
+            print(f"! {name}: {comp[name]}")
+    if problems:
+        for line in problems:
+            print(f"! {line}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

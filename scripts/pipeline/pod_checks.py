@@ -174,7 +174,8 @@ def run(s: Server) -> dict[str, tuple[bool, str]]:
         "temperature": 0,
         "max_tokens": 1,
         "logprobs": True,
-        "top_logprobs": 20,
+        # та же ширина, что в прогонах: без `--max-logprobs` сервер откажет здесь
+        "top_logprobs": config.SCORE_TOP_LOGPROBS,
         "chat_template_kwargs": {"enable_thinking": config.ENABLE_THINKING},
     }
     d = s.post("/v1/chat/completions", body)

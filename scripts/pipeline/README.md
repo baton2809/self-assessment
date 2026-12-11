@@ -46,8 +46,10 @@
 Образ `vllm/vllm-openai:v0.32.0`, карта с CUDA 13, аргументы:
 
 ```bash
-Qwen/Qwen3-8B --revision b968826d9c46dd6066d109eabc6255188de91218 --max-model-len 16384 --gpu-memory-utilization 0.90 --enable-auto-tool-choice --tool-call-parser hermes --enable-prefix-caching
+Qwen/Qwen3-8B --revision b968826d9c46dd6066d109eabc6255188de91218 --max-model-len 16384 --max-logprobs 100 --gpu-memory-utilization 0.90 --enable-auto-tool-choice --tool-call-parser hermes --enable-prefix-caching
 ```
+
+`--max-logprobs` — не меньше `config.SCORE_TOP_LOGPROBS`: балл снимается по этой выдаче, и без флага сервер отклонит запрос (ловит проверка 4). Эпизод без балла не пишется, прогон останавливается с кодом 1.
 
 `--revision` обязателен: ревизии зафиксированы протоколом (раздел 1,
 `config.MODEL_REVISIONS`), и без флага сервер возьмет последнюю. Хеш для второй

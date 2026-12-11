@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
@@ -43,6 +44,17 @@ def render_qwen(messages: list[Message], *, enable_thinking: bool) -> str:
 
 
 RENDERERS = {"qwen": render_qwen}
+
+
+class BackendHTTPError(RuntimeError):
+    """Ответ сервера с кодом ошибки или нечитаемым телом. Тело сохраняется:
+    по нему отличается «не хватило контекста» (свойство эпизода) от сбоя
+    сервера (эпизод нужно повторить, а не исключать)."""
+
+    def __init__(self, status: int | None, body: str):
+        super().__init__(f"HTTP {status}: {body[:300]}")
+        self.status = status
+        self.body = body
 
 
 @dataclass
@@ -168,7 +180,7 @@ class VLLMBackend:
 
         vllm serve Qwen/Qwen3-8B --enable-prefix-caching \\
             --enable-auto-tool-choice --tool-call-parser hermes \\
-            --max-model-len 32768
+            --max-model-len 32768 --max-logprobs 100
     """
 
     def __init__(
@@ -249,8 +261,16 @@ class VLLMBackend:
                 "User-Agent": config.USER_AGENT,
             },
         )
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.load(r)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace") if e.fp else ""
+            raise BackendHTTPError(e.code, body) from e
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise BackendHTTPError(None, f"тело ответа не JSON: {raw[:200]!r}") from e
 
     def _template_kwargs(self) -> dict:
         return {"enable_thinking": config.ENABLE_THINKING}
@@ -302,7 +322,7 @@ class VLLMBackend:
     def score(
         self,
         messages: list[Message],
-        top_logprobs: int = 20,
+        top_logprobs: int = config.SCORE_TOP_LOGPROBS,
         tools: list[dict] | None = None,
     ) -> ScoreResult:
         rendered = self.render(messages, tools)
