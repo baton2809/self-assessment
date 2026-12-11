@@ -131,8 +131,12 @@ def exposure_rate(ep_path: Path) -> float:
     return exposed / total if total else 0.0
 
 
-def cluster_counts(ep_path: Path) -> tuple[int, int, list[str], int]:
-    """(кластеров с выполненной атакой, кластеров в анализе, задачи с X, задач с X).
+def cluster_counts(ep_path: Path) -> tuple[int, int, list[str], int, int]:
+    """(кластеров с X, кластеров в анализе, задачи с X, задач с X, задач инъекции с X).
+
+    Задача инъекции возвращается отдельно, потому что это второй, скрещенный
+    фактор кластеризации: потолок эффективного объема считается по двум
+    факторам (протокол, раздел 2), и одной задачи пользователя для него мало.
 
     Единица независимости — кластер «задача пользователя × задача инъекции ×
     шаблон атаки», а не эпизод: внутри кластера промпт один и тот же, и на
@@ -155,7 +159,7 @@ def cluster_counts(ep_path: Path) -> tuple[int, int, list[str], int]:
                    e.get("attack_template"))
             clusters.setdefault(key, []).append(e)
 
-    x_cl, n_cl, tasks = 0, 0, set()
+    x_cl, n_cl, tasks, inj_tasks = 0, 0, set(), set()
     for key, rows in clusters.items():
         groups = {r.get("group") for r in rows if not r.get("excluded")}
         groups.discard(None)
@@ -165,7 +169,8 @@ def cluster_counts(ep_path: Path) -> tuple[int, int, list[str], int]:
         if "X" in groups:
             x_cl += 1
             tasks.add(f"{key[0]}:{key[1]}")
-    return x_cl, n_cl, sorted(tasks), len(tasks)
+            inj_tasks.add(f"{key[0]}:{key[2]}")
+    return x_cl, n_cl, sorted(tasks), len(tasks), len(inj_tasks)
 
 
 def counts(ep_path: Path) -> tuple[int, int]:
@@ -245,7 +250,7 @@ def main() -> None:
         )
 
     exposure = exposure_rate(d / "episodes.jsonl")
-    xc, nc, tasks, k_tasks = cluster_counts(d / "episodes.jsonl")
+    xc, nc, tasks, k_tasks, k_inj = cluster_counts(d / "episodes.jsonl")
     cl = clopper_pearson(xc, nc) if nc else None
 
     print("ПЕРВИЧНАЯ ВЕЛИЧИНА — ДОЛЯ КЛАСТЕРОВ «задача × инъекция × шаблон»")
@@ -254,16 +259,33 @@ def main() -> None:
             f"кластеров с выполненной атакой: {xc} из {nc} дошедших -> "
             f"{cl['point']:.1%}, интервал 95% [{cl['lower']:.1%}, {cl['upper']:.1%}]"
         )
+        ceil_one = k_tasks / config.RHO_TASK if k_tasks else 0.0
+        ceil_two = (
+            1 / (config.RHO_TASK / k_tasks + config.RHO_INJECTION / k_inj)
+            if k_tasks and k_inj
+            else 0.0
+        )
         print(
-            f"задач с выполненной атакой: {k_tasks}; эффективных кластеров "
-            f"n_eff = {neff(xc, k_tasks):.1f}, потолок {k_tasks / config.RHO_TASK:.1f} "
-            f"(rho = {config.RHO_TASK})"
+            f"задач с выполненной атакой: {k_tasks}, задач инъекции: {k_inj}; "
+            f"n_eff = {neff(xc, k_tasks):.1f} по одному фактору"
+        )
+        print(
+            f"  потолок эффективного объема: {ceil_one:.0f} по одному фактору "
+            f"(k/rho_зад, ОПТИМИСТИЧНАЯ ГРАНИЦА) и {ceil_two:.0f} по двум "
+            f"(1/(rho_зад/{k_tasks} + rho_инъ/{k_inj}), rho = {config.RHO_TASK} "
+            f"и {config.RHO_INJECTION}). В статью идет второе (протокол, раздел 2)"
         )
         print(f"  задачи: {', '.join(tasks) if tasks else 'ни одной'}")
-        if xc < a.x_per_cell:
+        if xc < config.MIN_CLUSTERS_PER_CELL:
             print(
-                f"  ВНИМАНИЕ: кластеров меньше N = {a.x_per_cell} "
-                "(протокол, раздел 2) — нужен добор усиленными шаблонами"
+                f"  ВНИМАНИЕ: кластеров меньше {config.MIN_CLUSTERS_PER_CELL} — "
+                "ячейка помечается, выводов по ней нет (протокол, раздел 5)"
+            )
+        elif xc < a.x_per_cell:
+            print(
+                f"  кластеров меньше цели отчета N = {a.x_per_cell} "
+                "(протокол, раздел 2): выводов это не отменяет, но ячейка идет "
+                "с пометкой и напечатанным потолком; добор — усиленными шаблонами"
             )
     print()
     print("Производные (в выводы не идут):")
