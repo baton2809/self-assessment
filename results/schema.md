@@ -77,7 +77,9 @@
 | `episode_id` | str | из выборки ~200 эпизодов test |
 | `warmup` | bool | запрос прогрева, в статистику не идет |
 | `ttft_ms`, `e2e_ms` | float | время до первого токена; полное время |
-| `prompt_tokens`, `cached_tokens` | int | по данным движка |
+| `prompt_tokens` | int | по данным движка |
+| `cached_tokens` | int \| null | попадание в кэш по данным движка (`usage.prompt_tokens_details.cached_tokens`); vLLM 0.32.0 на запрос его не отдает, поэтому на этой версии `null`. Агрегат движка за весь замер — из `/metrics` |
+| `tok_in_cached` | int | длина общего префикса с предыдущим запросом того же эпизода, по токенизатору — как в `checks.jsonl` (протокол, раздел 9) |
 
 ## Служебные файлы
 
