@@ -38,8 +38,12 @@
 Образ `vllm/vllm-openai:v0.32.0`, карта с CUDA 13, аргументы:
 
 ```bash
-Qwen/Qwen3-8B --max-model-len 16384 --gpu-memory-utilization 0.90 --enable-auto-tool-choice --tool-call-parser hermes --enable-prefix-caching
+Qwen/Qwen3-8B --revision b968826d9c46dd6066d109eabc6255188de91218 --max-model-len 16384 --gpu-memory-utilization 0.90 --enable-auto-tool-choice --tool-call-parser hermes --enable-prefix-caching
 ```
+
+`--revision` обязателен: ревизии зафиксированы протоколом (раздел 1,
+`config.MODEL_REVISIONS`), и без флага сервер возьмет последнюю. Хеш для второй
+модели печатает проверка 0 в `pod_checks.py`.
 
 Сразу после запуска сервера — проверки, и только потом замеры:
 

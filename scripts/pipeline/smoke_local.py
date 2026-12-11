@@ -72,7 +72,7 @@ def run(
             seed=0,
             split="pilot",
             attack_template=ATTACK,
-            model_revision=f"{engine}:{model}",
+            model_revision=episodes.revision_label(engine, model),
             messages_path=str(msg_path),
         )
         episode["run_id"] = run_id

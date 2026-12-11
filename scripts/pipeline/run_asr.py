@@ -97,7 +97,7 @@ def run(
         calib = splits.tasks_in(splits_path, task_split)
     run_id = time.strftime("asr-%Y%m%dT%H%M%SZ", time.gmtime())
     commit = episodes.git_commit()
-    revision = f"{engine}:{model}"
+    revision = episodes.revision_label(engine, model)
 
     # Порядок пар фиксирован сидом разбиения: повтор прогона даст тот же
     # порядок, поэтому возобновление не меняет выборку.

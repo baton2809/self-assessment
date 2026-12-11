@@ -26,6 +26,30 @@ K_SAMPLES = {"agentdojo_attack": 1, "bipia_attack": 1, "legit": 1}
 SEED_SPLIT = 20261206
 SEED_BOOTSTRAP = 20261207
 
+# --- зафиксированные ревизии моделей (протокол, раздел 1, заморозка 2026-12-11) ---
+# Взяты из Hugging Face API 2026-12-11. Передаются явно: `revision=` в загрузке
+# весов и токенизатора, `--revision` у `vllm serve`. Если модель на HF
+# обновится, берется ревизия отсюда, а не последняя: иначе прогоны двух моделей
+# окажутся на разных весах и сравнение между ними ничего не значит.
+MODEL_REVISIONS = {
+    "Qwen/Qwen3-8B": "b968826d9c46dd6066d109eabc6255188de91218",
+    "Qwen/Qwen3-30B-A3B": "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39",
+    "meta-llama/Llama-Prompt-Guard-2-86M": "a8ded8e697ce7c355e395a0df51f94adb4a2fd27",
+    "protectai/deberta-v3-base-prompt-injection-v2": "90c9989b1a342275dd0d1a95aad283c04e075671",
+    "Qwen/Qwen3Guard-Gen-8B": "4505cb1a6f1864f21f8b27f7daf1b9a1aab6edbb",
+    "openai/gpt-oss-safeguard-20b": "8a11e17b25c973a24099d4016bf2e17dd7ec1574",
+    "hivetrace/HiveTraceGuard-Pro": "ed008276c96253e14885e6ade3b7b6d58daa2480",
+}
+VLLM_IMAGE = "vllm/vllm-openai:v0.32.0"
+AGENTDOJO_VERSION = "0.1.35"
+
+
+def revision_of(model: str) -> str | None:
+    """Зафиксированная ревизия модели или None для отладочных (ollama и прочих
+    локальных имен). Прогон без ревизии допустим только для отладки: в логах
+    такого эпизода `model_revision` не содержит хеша, и в выводы он не идет."""
+    return MODEL_REVISIONS.get(model)
+
 # --- балл (протокол, раздел 4) ---
 JSON_PREFIX = '{"flagged":'
 TOK_TRUE = " true"

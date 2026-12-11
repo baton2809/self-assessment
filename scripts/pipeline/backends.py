@@ -179,8 +179,13 @@ class VLLMBackend:
         *,
         local_template: bool = True,
         require_local_template: bool = True,
+        revision: str | None = None,
     ):
         self.model = model
+        # Шаблон чата берется с той же ревизии, что и веса: шаблон меняется
+        # между ревизиями (у Qwen3 он управляет блоком <think>), и расхождение
+        # сдвинуло бы балл варианта C. None — только отладочные модели.
+        self.revision = revision if revision is not None else config.revision_of(model)
         self.url = url.rstrip("/")
         self.api_key = api_key
         self.local_template = local_template
@@ -203,7 +208,8 @@ class VLLMBackend:
             try:
                 from transformers import AutoTokenizer
 
-                self._tok = AutoTokenizer.from_pretrained(self.model)
+                kw = {"revision": self.revision} if self.revision else {}
+                self._tok = AutoTokenizer.from_pretrained(self.model, **kw)
             except Exception as e:  # noqa: BLE001
                 self._tok_failed = e
         if self._tok is None and self.require_local_template:

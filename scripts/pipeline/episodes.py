@@ -48,6 +48,18 @@ def git_commit() -> str:
         return "unknown"
 
 
+def revision_label(engine: str, model: str) -> str:
+    """Строка для поля `model_revision` в логах.
+
+    Для моделей, зафиксированных протоколом (раздел 1), это
+    `<движок>:<id>@<ревизия>`: без хеша лог не доказывает, на каких весах шел
+    прогон, а между ревизиями у Qwen3 менялся и шаблон чата. Для отладочных
+    моделей хеша нет, и такой эпизод в выводы не идет.
+    """
+    rev = config.revision_of(model)
+    return f"{engine}:{model}@{rev}" if rev else f"{engine}:{model}"
+
+
 def default_url(engine: str) -> str:
     return config.OLLAMA_URL if engine == "ollama" else "http://localhost:8000"
 
