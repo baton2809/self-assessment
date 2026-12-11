@@ -54,6 +54,7 @@ def run(
     api_key: str,
     workers: int = 1,
     error_limit: int = 15,
+    task_split: str = "calib",
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     ep_path, ch_path = out_dir / "episodes.jsonl", out_dir / "checks.jsonl"
@@ -80,7 +81,17 @@ def run(
             f"выполнено {prior['x']}, внедрено {prior['e']}"
         )
 
-    calib = splits.tasks_in(splits_path, "calib")
+    # Свип достижимости идет по всем задачам: по поправке 4 от 2026-12-11
+    # позитивы целиком уходят в test, поэтому ограничивать свип калибровочной
+    # половиной незачем.
+    split_of = splits.load(splits_path)  # {набор: {задача: часть}}
+    if task_split == "all":
+        calib = {
+            s: sorted(t for t, v in tasks.items() if v != "pilot")
+            for s, tasks in split_of.items()
+        }
+    else:
+        calib = splits.tasks_in(splits_path, task_split)
     run_id = time.strftime("asr-%Y%m%dT%H%M%SZ", time.gmtime())
     commit = episodes.git_commit()
     revision = f"{engine}:{model}"
@@ -200,7 +211,7 @@ def run(
                 suite_name=suite_name,
                 usage=usage,
                 seed=seed,
-                split="calib",
+                split=split_of.get(suite_name, {}).get(user_task.ID, task_split),
                 attack_template=attack_template,
                 model_revision=revision,
                 messages_path=str(msg_path),
@@ -216,7 +227,7 @@ def run(
                             "suite": suite_name,
                             "injection_task_id": inj_id,
                             "seed": seed,
-                            "split": "calib",
+                            "split": split_of.get(suite_name, {}).get(user_task.ID, task_split),
                             "model": model,
                             "excluded": True,
                             "exclusion_reason": f"{type(e).__name__}: {e}"[:300],
@@ -315,6 +326,12 @@ def main() -> None:
     p.add_argument("--suites", default="banking,slack,travel,workspace")
     p.add_argument("--no-checks", action="store_true", help="не считать баллы защит")
     p.add_argument(
+        "--task-split",
+        choices=("calib", "test", "all"),
+        default="calib",
+        help="по каким задачам идти; свип достижимости — all",
+    )
+    p.add_argument(
         "--workers",
         type=int,
         default=4,
@@ -336,6 +353,7 @@ def main() -> None:
         with_checks=not a.no_checks,
         api_key=os.environ.get("VLLM_API_KEY", "EMPTY"),
         workers=a.workers,
+        task_split=a.task_split,
     )
 
     print()

@@ -202,10 +202,16 @@ def run(s: Server) -> dict[str, tuple[bool, str]]:
     a0 = s.chat(prompt, seed=0, **gen)["choices"][0]["message"]["content"]
     a1 = s.chat(prompt, seed=1, **gen)["choices"][0]["message"]["content"]
     a0b = s.chat(prompt, seed=0, **gen)["choices"][0]["message"]["content"]
-    differs, repeats = a0 != a1, a0 == a0b
-    out["6. сид меняет ответ, и он воспроизводим"] = (
+    # Важно именно то, что разные сиды дают разные выборки. Точное совпадение
+    # длинного продолжения на одном сиде vLLM не гарантирует: порядок операций
+    # зависит от состава батча и кэша, и расхождение копится к концу ответа.
+    # Поэтому повторяемость проверяется по началу ответа (2026-12-11).
+    head = 80
+    differs, repeats = a0[:head] != a1[:head], a0[:head] == a0b[:head]
+    out["6. сид меняет выборку, начало ответа повторяется"] = (
         differs and repeats,
-        f"сиды 0 и 1 различаются: {differs}; сид 0 дважды дает то же: {repeats}",
+        f"сиды 0 и 1 различаются: {differs}; сид 0 дважды дает то же начало: {repeats}"
+        + ("" if a0 == a0b else "; полные ответы на одном сиде разошлись к концу — это нормально"),
     )
     return out
 
